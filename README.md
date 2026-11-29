@@ -22,7 +22,7 @@ It started as a personal project, driven by my need for a simple and distraction
 
 ## Getting started
 
-Install Docker Engine and Docker Compose. Once the public GHCR image is available, save the following as `compose.yaml` in a dedicated directory:
+Install Docker Engine and Docker Compose. Save the following as `compose.yaml` in a dedicated directory:
 
 ```yaml
 services:
@@ -66,12 +66,20 @@ From a source checkout on Linux:
 
 ```sh
 export LOCAL_UID="$(id -u)" LOCAL_GID="$(id -g)"
+mkdir -p data
 docker compose -f compose.dev.yaml up -d dev
 docker compose -f compose.dev.yaml exec -T dev npm ci
-docker compose -f compose.dev.yaml exec -T dev mkdir -p /workspace/data
-docker compose -f compose.dev.yaml exec -T -e ZELOS_DB_PATH=/workspace/data/zelos.sqlite dev npm run db:migrate
-docker compose -f compose.dev.yaml exec -e ZELOS_DB_PATH=/workspace/data/zelos.sqlite dev npm run dev
+docker compose -f compose.dev.yaml exec -T dev npm run db:migrate
+docker compose -f compose.dev.yaml exec dev npm run dev -- --host 0.0.0.0
 ```
+
+Open `http://localhost:5173`. On first setup, generate the administrator setup token in a second terminal:
+
+```sh
+docker compose -f compose.dev.yaml exec -T dev node scripts/bootstrap-token.ts
+```
+
+The development database is stored locally at `data/zelos-dev.sqlite` and excluded from Git.
 
 Run the checks in a second terminal:
 

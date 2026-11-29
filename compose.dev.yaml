@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:5173:5173"
     environment:
       HOME: /tmp
+      ZELOS_DB_PATH: /workspace/data/zelos-dev.sqlite
     command: sleep infinity
     init: true
 
