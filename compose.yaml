@@ -1,0 +1,41 @@
+services:
+  app:
+    image: '${ZELOS_IMAGE:-zelos:0.1.0}'
+    build: .
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    init: true
+    environment:
+      PORT: '3000'
+      ORIGIN: '${ZELOS_ORIGIN:-http://${ZELOS_BIND_IP:-127.0.0.1}:${ZELOS_PORT:-3000}}'
+      ADDRESS_HEADER: ''
+      ZELOS_TRUSTED_PROXY_IP: '${ZELOS_TRUSTED_PROXY_IP:-}'
+      ZELOS_DB_PATH: /app/data/zelos.sqlite
+    ports:
+      - target: 3000
+        published: '${ZELOS_PORT:-3000}'
+        host_ip: '${ZELOS_BIND_IP:-127.0.0.1}'
+    volumes:
+      - zelos_data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + process.env.PORT + '/health', { signal: AbortSignal.timeout(2000) }).then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  zelos_data:
+    name: '${ZELOS_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_zelos_data}'

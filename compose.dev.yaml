@@ -1,0 +1,17 @@
+services:
+  dev:
+    image: node:24-bookworm
+    working_dir: /workspace
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    volumes:
+      - .:/workspace:Z
+      - node_modules:/workspace/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      HOME: /tmp
+    command: sleep infinity
+    init: true
+
+volumes:
+  node_modules:

@@ -1,0 +1,41 @@
+{
+	"version": "7",
+	"dialect": "sqlite",
+	"entries": [
+		{
+			"idx": 0,
+			"version": "6",
+			"when": 1795548086609,
+			"tag": "0000_initial_admin",
+			"breakpoints": true
+		},
+		{
+			"idx": 1,
+			"version": "6",
+			"when": 1795548655451,
+			"tag": "0001_authentication",
+			"breakpoints": true
+		},
+		{
+			"idx": 2,
+			"version": "6",
+			"when": 1795554738147,
+			"tag": "0002_activities_and_days",
+			"breakpoints": true
+		},
+		{
+			"idx": 3,
+			"version": "6",
+			"when": 1795730171437,
+			"tag": "0003_offline_identity",
+			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "6",
+			"when": 1795771272040,
+			"tag": "0004_mutation_receipts",
+			"breakpoints": true
+		}
+	]
+}

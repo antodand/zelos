@@ -1,0 +1,128 @@
+name: Publish Zelos to GHCR
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, for example 0.1.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: zelos-ghcr-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Validate release metadata
+        run: |
+          set -euo pipefail
+          component='(0|[1-9][0-9]*)'
+          [[ "$VERSION" =~ ^${component}\.${component}\.${component}$ ]]
+          jq -e --arg v "$VERSION" '.version == $v' package.json >/dev/null
+          jq -e --arg v "$VERSION" '.version == $v and .packages[""].version == $v' package-lock.json >/dev/null
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zelos" >> "$GITHUB_ENV"
+
+      - name: Check source and production dependencies
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace \
+            node:24-bookworm@sha256:6b33b0be1647d1a577f9cebb6c8fc2587cc02c98c9956af8d0289df1791a3d10 \
+            sh -ec 'npm ci && npm run format:check && npm run lint && npm run check && npm test && npm audit --omit=dev'
+
+      - name: Build release image
+        run: |
+          docker buildx build --platform linux/amd64 --load --provenance=false \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE:$VERSION" .
+
+      - name: Check metadata and image layers
+        run: |
+          set -euo pipefail
+          docker image inspect "$IMAGE:$VERSION" | jq -e --arg v "$VERSION" --arg sha "$GITHUB_SHA" '
+            .[0] | .Os == "linux" and .Architecture == "amd64" and .Config.User == "node"
+            and .Config.Labels["org.opencontainers.image.version"] == $v
+            and .Config.Labels["org.opencontainers.image.revision"] == $sha' >/dev/null
+          docker save -o "$RUNNER_TEMP/zelos.tar" "$IMAGE:$VERSION"
+          python3 - <<'PY'
+          import json, os, re, tarfile
+          from pathlib import PurePosixPath
+          archive = os.path.join(os.environ["RUNNER_TEMP"], "zelos.tar")
+          private = re.compile(r'^(?:\.env(?:\..*)?|\.git|\.npmrc|credentials\.json|secrets|backups|exports)$|\.(?:sqlite3?|db)(?:$|[-.])|\.(?:pem|key|p12|pfx|backup|bak|dump)$', re.I)
+          with tarfile.open(archive) as image:
+              layers = json.load(image.extractfile("manifest.json"))[0]["Layers"]
+              for layer in layers:
+                  with tarfile.open(fileobj=image.extractfile(layer), mode="r|*") as files:
+                      for entry in files:
+                          parts = PurePosixPath(entry.name).parts
+                          if parts[:1] != ("app",) or parts[1:2] == ("node_modules",):
+                              continue
+                          if any(private.search(part) for part in parts):
+                              raise SystemExit("Unexpected private path in application layer")
+                          if entry.isfile():
+                              body = files.extractfile(entry).read()
+                              if body.startswith(b"SQLite format 3\x00") or re.search(rb"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----", body):
+                                  raise SystemExit("Unexpected private content in application layer")
+          PY
+
+      - name: Smoke test with fresh SQLite data
+        run: |
+          set -euo pipefail
+          export ZELOS_IMAGE="$IMAGE:$VERSION" ZELOS_PORT=53127 ZELOS_BIND_IP=127.0.0.1
+          export COMPOSE_PROJECT_NAME="zelos-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          export ZELOS_DATA_VOLUME="${COMPOSE_PROJECT_NAME}_data"
+          trap 'docker compose down -v' EXIT
+          docker compose up -d --wait --wait-timeout 90 --no-build --pull never app
+          curl -fsS http://127.0.0.1:53127/health | jq -e '.status == "ok"'
+          docker compose exec -T app node scripts/maintenance.ts export | jq -e '
+            .format == "zelos-personal-data" and .activities == [] and .periods == [] and .entries == []'
+          docker image inspect "$ZELOS_IMAGE" --format '{{.Id}}' > "$RUNNER_TEMP/zelos-tested-id"
+
+      - name: Check tag availability, publish and verify digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          path="${IMAGE#ghcr.io/}"
+          bearer=$(curl --fail --silent --show-error --user "$GITHUB_ACTOR:$GH_TOKEN" \
+            --get https://ghcr.io/token --data-urlencode 'service=ghcr.io' \
+            --data-urlencode "scope=repository:$path:pull,push" | jq -er '.token | strings | select(length > 0)')
+          echo "::add-mask::$bearer"
+          manifest="https://ghcr.io/v2/$path/manifests/$VERSION"
+          accept='Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json'
+          status=$(curl -sS -o "$RUNNER_TEMP/manifest.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $bearer" -H "$accept" "$manifest")
+          if [[ "$status" != 404 ]] || ! jq -e '
+            .errors | length > 0 and all(.[]; .code == "MANIFEST_UNKNOWN" or .code == "NAME_UNKNOWN")' "$RUNNER_TEMP/manifest.json" >/dev/null; then
+            echo "Tag exists or absence could not be verified (HTTP $status)." >&2
+            exit 1
+          fi
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          tested=$(cat "$RUNNER_TEMP/zelos-tested-id")
+          [[ "$(docker image inspect "$IMAGE:$VERSION" --format '{{.Id}}')" == "$tested" ]]
+          docker push "$IMAGE:$VERSION" | tee "$RUNNER_TEMP/push.log"
+          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/push.log")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          remote=$(curl -fsS -H "Authorization: Bearer $bearer" -H "$accept" "$manifest" | sha256sum | cut -d ' ' -f1)
+          [[ "sha256:$remote" == "$digest" ]]
+          docker pull --platform linux/amd64 "$IMAGE@$digest"
+          [[ "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" == "$tested" ]]
+          printf 'Verified %s:%s\n\nDigest: %s\n\nCommit: %s\n' "$IMAGE" "$VERSION" "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

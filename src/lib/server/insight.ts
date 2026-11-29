@@ -1,0 +1,52 @@
+import { and, asc, between, eq, max } from 'drizzle-orm';
+import { activities, entries, periods } from './db/schema';
+import { calculateInsight } from '../tracker/insight';
+import type { Db } from './tracker';
+
+export function readInsight(
+	db: Pick<Db, 'select'>,
+	range: { start: string; end: string },
+	today: string,
+	activityId?: number
+) {
+	const options = db
+		.select()
+		.from(activities)
+		.orderBy(asc(activities.position), asc(activities.id))
+		.all();
+	const activity = options.find((option) => option.id === activityId);
+	const history = db
+		.select()
+		.from(periods)
+		.where(activity ? eq(periods.activity, activity.id) : undefined)
+		.all();
+	const selection = db
+		.select({
+			activity: entries.activity,
+			day: entries.day,
+			minutes: entries.minutes,
+			amount: entries.amount
+		})
+		.from(entries)
+		.where(
+			and(
+				between(entries.day, range.start, range.end),
+				activity ? eq(entries.activity, activity.id) : undefined
+			)
+		)
+		.all();
+	const historical =
+		activity &&
+		db
+			.select({ minutes: max(entries.minutes), amount: max(entries.amount) })
+			.from(entries)
+			.where(eq(entries.activity, activity.id))
+			.get();
+	return {
+		options,
+		activity,
+		duration: Boolean(activity?.duration || historical?.minutes),
+		quantity: Boolean(activity?.quantity || historical?.amount),
+		...calculateInsight(range, today, history, selection)
+	};
+}

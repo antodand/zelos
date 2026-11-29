@@ -1,0 +1,17 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"types": ["$app/types", "node"],
+		"allowImportingTsExtensions": true
+	},
+	"exclude": ["src/service-worker"],
+	"include": [
+		"src",
+		"vite.config.ts",
+		"eslint.config.js",
+		"prettier.config.js",
+		"scripts",
+		"drizzle.config.ts"
+	]
+}
