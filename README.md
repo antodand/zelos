@@ -4,7 +4,9 @@ Zelos is a minimal, open-source, self-hosted web application for tracking habits
 
 It started as a personal project, driven by my need for a simple and distraction-free habit tracker. The philosophy behind Zelos is to focus on what matters: essential features, a clean interface, and full control over your own data, without unnecessary complexity.
 
-<img align="center" src="static/zelos-512.png" width="320" height="320" alt="Zelos logo">
+<p align="center">
+<img src="static/zelos-512.png" width="300" height="300" alt="Zelos logo">
+</p>
 
 ## Features
 
