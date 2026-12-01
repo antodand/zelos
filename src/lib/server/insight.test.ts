@@ -3,9 +3,15 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { calculateInsight, insightRange } from '../tracker/insight';
 import { clock } from '../tracker/common';
 import { openDatabase } from './db/connection';
-import { record } from './day';
+import { readDay, record } from './day';
 import { readInsight } from './insight';
 import { manage, saveActivity } from './tracker';
+
+function form(values: Record<string, string>) {
+	const data = new FormData();
+	for (const [key, value] of Object.entries(values)) data.set(key, value);
+	return data;
+}
 
 test('completion averages daily percentages, including applicable zeros and excluding N/A', () => {
 	const range = { start: '2024-01-01', end: '2024-01-06' };
@@ -43,11 +49,6 @@ test('period boundaries follow calendar dates and Rome midnight', () => {
 
 test('historical activity gaps, archived choices and retroactive values follow SQLite records', () => {
 	const { db, sqlite } = openDatabase(':memory:');
-	const form = (values: Record<string, string>) => {
-		const data = new FormData();
-		for (const [key, value] of Object.entries(values)) data.set(key, value);
-		return data;
-	};
 	try {
 		for (const migration of readMigrationFiles({ migrationsFolder: 'drizzle' }))
 			for (const statement of migration.sql) sqlite.exec(statement);
@@ -87,6 +88,43 @@ test('historical activity gaps, archived choices and retroactive values follow S
 			expect([after.duration, after.quantity]).toEqual([true, true]);
 			expect(after.days[0].completed[0]).toMatchObject({ minutes: 45, amount: 4.5 });
 			expect(after.average).toBe(50);
+		});
+	} finally {
+		sqlite.close();
+	}
+});
+
+test('Insight follows the earliest remaining completion across corrections and reporting ranges', () => {
+	const { db, sqlite } = openDatabase(':memory:');
+	try {
+		for (const migration of readMigrationFiles({ migrationsFolder: 'drizzle' }))
+			for (const statement of migration.sql) sqlite.exec(statement);
+		db.transaction((tx) => {
+			const today = '2024-12-12';
+			const first = '2024-12-01';
+			const fifth = '2024-12-05';
+			const eleventh = '2024-12-11';
+			const percent = (day: string, id?: number) =>
+				readInsight(tx, { start: day, end: day }, today, id).days[0].percent;
+			saveActivity(tx, form({ name: 'Reading', duration: 'on' }), first);
+			saveActivity(tx, form({ name: 'Running' }), first);
+			expect(readDay(db, first, '2024-12').rows).toHaveLength(2);
+			expect(percent(first)).toBeNull();
+			record(tx, form({ id: '1', day: eleventh, op: 'values', minutes: '15', mode: 'add' }), today);
+			expect(percent('2024-12-10', 1)).toBeNull();
+			expect(percent(eleventh)).toBe(100);
+			expect(percent(today)).toBe(0);
+			record(tx, form({ id: '1', day: fifth, op: 'check' }), today);
+			expect(percent(fifth)).toBe(100);
+			expect(percent('2024-12-06')).toBe(0);
+			for (const day of [fifth, eleventh]) {
+				const revision = readDay(db, day, '2024-12').rows[0].entry!.revision;
+				record(tx, form({ id: '1', day, op: 'clear', revision, confirm: 'yes' }), today);
+				expect(percent(day)).toBeNull();
+				if (day === fifth) expect(percent(eleventh)).toBe(100);
+			}
+			expect(percent(today)).toBeNull();
+			expect(readDay(db, today, '2024-12').rows).toHaveLength(2);
 		});
 	} finally {
 		sqlite.close();

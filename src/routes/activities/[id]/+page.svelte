@@ -11,6 +11,6 @@
 	<a href={resolve('/activities')}>&lt; Activities</a>
 	<h1>Edit activity</h1>
 	<form method="POST">
-		<ActivityFields row={data.row} today={data.today} />
+		<ActivityFields row={data.row} />
 	</form>
 </main>

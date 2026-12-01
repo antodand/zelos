@@ -7,7 +7,7 @@ import { validDay, totals } from '../tracker/common';
 import type { Db, Tx } from './tracker';
 
 function applicable(day: string) {
-	// The first period carries the editable start date, including after later restorations.
+	// Older records may have a manually adjusted initial start after a restoration.
 	const start = sql<string>`(select initial.start from activity_periods as initial
 		where initial.activity = ${activities.id} order by initial.id limit 1)`;
 	return and(

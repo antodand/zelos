@@ -102,7 +102,13 @@
 					<Icon name="grip" size={18} />
 				</button>
 			{/if}
-			<h2><span class="activity-icon"><Icon name={row.icon} size={24} /></span> {row.name}</h2>
+			<h2>
+				<span class="activity-icon"><Icon name={row.icon} size={24} /></span><span
+					class="activity-name"
+				>
+					{row.name}
+				</span>
+			</h2>
 			<div class="actions">
 				<button type="button" aria-label="Edit" title="Edit" onclick={() => openEditor(row)}>
 					<Icon name="edit" />
@@ -206,7 +212,7 @@
 		>
 			<input type="hidden" name="op" value={selected ? 'edit' : 'create'} />
 			{#if selected}<input type="hidden" name="id" value={selected.id} />{/if}
-			<ActivityFields row={selected} today={data.today} {saving} />
+			<ActivityFields row={selected} {saving} />
 			{#if editError}<p role="alert">{editError}</p>{/if}
 		</form>
 	{/if}
@@ -310,12 +316,19 @@
 			pointer-events: none;
 		}
 	}
-	@media (max-width: 480px) {
+	@media (max-width: 600px) {
 		section {
-			grid-template-columns: var(--activity-control-width) minmax(0, 1fr);
+			column-gap: var(--space-1);
+			padding-inline: var(--space-1);
+		}
+		.activity-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.actions {
-			grid-column: 1/-1;
+			flex-wrap: nowrap;
+			gap: 0;
 		}
 	}
 </style>

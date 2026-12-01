@@ -1,25 +1,15 @@
 import { authorize, manage, mutation, saveActivity } from '../../lib/server/tracker';
 import { withDatabase } from '../../lib/server/auth/store';
 import { error, fail, isHttpError, redirect } from '@sveltejs/kit';
-import { clock } from '../../lib/tracker/common';
-import { activities, periods } from '../../lib/server/db/schema';
+import { activities } from '../../lib/server/db/schema';
 import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = (event) => {
 	authorize(event);
 	return {
-		today: clock().today,
 		openCreate: event.url.searchParams.get('new') === '1',
-		rows: withDatabase((db) => {
-			const starts = new Map<number, string>();
-			for (const period of db.select().from(periods).orderBy(periods.id).all())
-				if (!starts.has(period.activity)) starts.set(period.activity, period.start);
-			return db
-				.select()
-				.from(activities)
-				.orderBy(activities.position, activities.id)
-				.all()
-				.map((row) => ({ ...row, start: starts.get(row.id)! }));
-		}),
+		rows: withDatabase((db) =>
+			db.select().from(activities).orderBy(activities.position, activities.id).all()
+		),
 		archived: event.url.searchParams.get('tab') === 'archived'
 	};
 };

@@ -75,18 +75,12 @@ test('daily aggregation, optimistic revision, corrections and historical constra
 		sqlite.close();
 	}
 });
-test('changing configuration preserves measurements and start date respects the earliest record', () => {
+test('changing configuration preserves measurements and historical availability', () => {
 	const { db, sqlite } = fixture();
 	const today = '2026-11-24';
 	try {
 		db.transaction((tx) => {
-			const edit = (start: string) =>
-				saveActivity(tx, form({ name: 'Nuovo nome', icon: '📖', start }), today, 1);
-			saveActivity(
-				tx,
-				form({ name: 'Studio', quantity: 'on', unit: 'pagine', start: '2026-01-01' }),
-				today
-			);
+			saveActivity(tx, form({ name: 'Studio', quantity: 'on', unit: 'pagine' }), '2026-01-01');
 			manage(tx, form({ op: 'archive', id: '1' }), '2026-02-01');
 			manage(tx, form({ op: 'restore', id: '1' }), '2026-03-01');
 			record(
@@ -94,9 +88,10 @@ test('changing configuration preserves measurements and start date respects the 
 				form({ day: '2026-03-07', id: '1', op: 'values', mode: 'correct', amount: '8' }),
 				today
 			);
-			edit('2026-03-05');
-			expect(readDay(db, '2026-03-02', '2026-03').rows).toHaveLength(0);
-			expect(() => edit('2026-03-08')).toThrow();
+			const before = history(tx, 1);
+			saveActivity(tx, form({ name: 'Nuovo nome', icon: '📖' }), today, 1);
+			expect(history(tx, 1)).toEqual(before);
+			expect(readDay(db, '2026-03-02', '2026-03').rows).toHaveLength(1);
 			const { rows, marked } = readDay(db, '2026-03-07', '2026-03');
 			expect(rows[0].activity).toMatchObject({
 				name: 'Nuovo nome',

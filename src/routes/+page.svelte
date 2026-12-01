@@ -438,12 +438,16 @@
 	article button[aria-pressed] {
 		position: relative;
 		z-index: 1;
+		background: transparent;
 		display: grid;
 		place-items: center;
 		width: var(--activity-control-width);
 		height: var(--control-size);
 		padding: 0;
 		border: 0;
+	}
+	article button[aria-pressed]:focus-visible {
+		outline: 2px solid currentColor;
 	}
 	.activity-icon {
 		display: grid;
@@ -564,19 +568,15 @@
 		justify-self: end;
 	}
 	@media (max-width: 600px) {
-		.daily-heading {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-		}
 		.date-tools {
-			display: contents;
-		}
-		.daily-heading .activity-filters {
-			grid-row: 2;
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: var(--space-1);
 		}
 		.date-actions {
-			grid-row: 3;
-			margin-block-end: var(--space-2);
+			justify-self: start;
+		}
+		.daily-heading .activity-filters {
+			margin-block-start: var(--space-2);
 		}
 	}
 	.date-actions :is(a, button) {

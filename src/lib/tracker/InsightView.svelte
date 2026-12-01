@@ -119,11 +119,16 @@
 				</a>
 			{:else}<button disabled aria-label="Previous period"><Icon name="arrow-left" /></button>{/if}
 			<h2>
-				{data.view === 'year'
-					? data.day.slice(0, 4)
-					: data.view === 'month'
-						? monthName.format(new Date(data.day + 'T12:00Z'))
-						: data.range.start}{data.view === 'week' ? ' – ' + data.range.end : ''}
+				{#if data.view === 'week'}
+					<time datetime={data.range.start}>{data.range.start}</time> –
+					<time datetime={data.range.end}>{data.range.end}</time>
+				{:else}
+					{data.view === 'year'
+						? data.day.slice(0, 4)
+						: data.view === 'month'
+							? monthName.format(new Date(data.day + 'T12:00Z'))
+							: data.range.start}
+				{/if}
 			</h2>
 			{#if data.next}<a class="button-link" aria-label="Next period" href={link(data.next)}>
 					<Icon name="arrow-right" />
@@ -313,6 +318,21 @@
 	}
 	.period-controls h2 {
 		line-height: 1.25;
+	}
+	@media (max-width: 600px) {
+		.period-controls {
+			flex-basis: 100%;
+			grid-template-columns: var(--control-size) minmax(0, 1fr) var(--control-size);
+			grid-auto-columns: var(--control-size);
+			grid-auto-flow: column;
+			gap: var(--space-1);
+		}
+		.period-controls time {
+			white-space: nowrap;
+		}
+		.period-controls h2 {
+			text-align: center;
+		}
 	}
 	.activity-filter {
 		position: relative;

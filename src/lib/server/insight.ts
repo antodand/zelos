@@ -1,4 +1,4 @@
-import { and, asc, between, eq, max } from 'drizzle-orm';
+import { and, asc, between, eq, max, min, sql } from 'drizzle-orm';
 import { activities, entries, periods } from './db/schema';
 import { calculateInsight } from '../tracker/insight';
 import type { Db } from './tracker';
@@ -15,9 +15,21 @@ export function readInsight(
 		.orderBy(asc(activities.position), asc(activities.id))
 		.all();
 	const activity = options.find((option) => option.id === activityId);
+	const firstCompletions = db
+		.select({ activity: entries.activity, day: min(entries.day).as('first_day') })
+		.from(entries)
+		.where(activity ? eq(entries.activity, activity.id) : undefined)
+		.groupBy(entries.activity)
+		.as('first_completions');
 	const history = db
-		.select()
+		.select({
+			id: periods.id,
+			activity: periods.activity,
+			start: sql<string>`max(${periods.start}, ${firstCompletions.day})`,
+			end: periods.end
+		})
 		.from(periods)
+		.innerJoin(firstCompletions, eq(periods.activity, firstCompletions.activity))
 		.where(activity ? eq(periods.activity, activity.id) : undefined)
 		.all();
 	const selection = db

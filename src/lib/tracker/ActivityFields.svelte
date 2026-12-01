@@ -4,11 +4,9 @@
 	import type { activities } from '../server/db/schema';
 	let {
 		row,
-		today,
 		saving = false
 	}: {
-		row: (typeof activities.$inferSelect & { start: string }) | null;
-		today: string;
+		row: typeof activities.$inferSelect | null;
 		saving?: boolean;
 	} = $props();
 	let picker: HTMLDetailsElement;
@@ -56,9 +54,6 @@
 		value={row?.name ?? ''}
 	/>
 </div>
-<label>
-	Start date<input type="date" required name="start" max={today} value={row?.start ?? today} />
-</label>
 {#snippet checkboxIcons()}
 	<span class="unchecked"><Icon name="square" size={24} /></span>
 	<span class="checked"><Icon name="square-check" size={24} /></span>

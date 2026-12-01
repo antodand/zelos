@@ -3,7 +3,7 @@ import { and, asc, eq, max, lte } from 'drizzle-orm';
 import { activities, periods, entries, mutationReceipts } from './db/schema';
 import { configured, findSession, withDatabase, sessionSeconds } from './auth/store';
 import { cookieName, sameOrigin, field } from './auth/http';
-import { clock, icons, shift, validDay } from '../tracker/common';
+import { clock, icons, shift } from '../tracker/common';
 
 export type Db = Parameters<Parameters<typeof withDatabase>[0]>[0];
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -65,8 +65,7 @@ function nextPosition(db: Tx) {
 export function saveActivity(db: Tx, form: FormData, today: string, id?: number) {
 	const name = field(form, 'name').trim(),
 		icon = field(form, 'icon') || '◯',
-		unit = field(form, 'unit').trim(),
-		start = field(form, 'start');
+		unit = field(form, 'unit').trim();
 	const duration = form.has('duration'),
 		quantity = form.has('quantity');
 	if (
@@ -74,11 +73,9 @@ export function saveActivity(db: Tx, form: FormData, today: string, id?: number)
 		name.length > 100 ||
 		!Object.hasOwn(icons, icon) ||
 		unit.length > 40 ||
-		(quantity && !unit) ||
-		!validDay(start) ||
-		start > today
+		(quantity && !unit)
 	)
-		error(400, 'Check the name, unit and start date.');
+		error(400, 'Check the activity name, icon and unit.');
 	const values = { name, icon, unit, duration, quantity };
 	if (id === undefined) {
 		const row = db
@@ -86,21 +83,11 @@ export function saveActivity(db: Tx, form: FormData, today: string, id?: number)
 			.values({ ...values, position: nextPosition(db) })
 			.returning()
 			.get();
-		db.insert(periods).values({ activity: row.id, start }).run();
+		db.insert(periods).values({ activity: row.id, start: today }).run();
 		return;
 	}
 	const previous = activity(db, id);
 	if (!quantity) values.unit = previous.unit;
-	const first = history(db, id)[0];
-	const earliest = db
-		.select({ day: entries.day })
-		.from(entries)
-		.where(eq(entries.activity, id))
-		.orderBy(entries.day)
-		.limit(1)
-		.get();
-	if (earliest && start > earliest.day) error(400, 'The date would exclude an existing entry.');
-	db.update(periods).set({ start }).where(eq(periods.id, first.id)).run();
 	db.update(activities).set(values).where(eq(activities.id, id)).run();
 }
 export function manage(db: Tx, form: FormData, today: string) {
