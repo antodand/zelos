@@ -27,7 +27,7 @@ Install Docker Engine and Docker Compose. Save the following as `compose.yaml` i
 ```yaml
 services:
   app:
-    image: ghcr.io/antodand/zelos:0.1.0
+    image: ghcr.io/antodand/zelos:0.1.1
     restart: unless-stopped
     environment:
       ORIGIN: http://${ZELOS_BIND_IP}:3000
