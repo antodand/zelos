@@ -6,7 +6,7 @@ COPY . .
 RUN ZELOS_BUILD_VERSION="$(node -p 'require("./package.json").version')" npm run build
 
 FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS runtime
-LABEL org.opencontainers.image.title="Zelos" org.opencontainers.image.version="0.1.1"
+LABEL org.opencontainers.image.title="Zelos" org.opencontainers.image.version="0.1.2"
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 ZELOS_DB_PATH=/app/data/zelos.sqlite
 COPY --from=build /app/package.json /app/package-lock.json ./

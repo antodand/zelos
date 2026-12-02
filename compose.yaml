@@ -1,6 +1,6 @@
 services:
   app:
-    image: '${ZELOS_IMAGE:-zelos:0.1.1}'
+    image: '${ZELOS_IMAGE:-zelos:0.1.2}'
     build: .
     restart: unless-stopped
     security_opt:
