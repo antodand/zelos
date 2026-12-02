@@ -122,6 +122,8 @@
 		--space-3: 12px;
 		--space-4: 16px;
 		--space-6: 24px;
+		--space-8: 32px;
+		--page-title-gap: var(--space-8);
 		--control-size: 44px;
 		--chip-size: 36px;
 		--activity-control-width: 24px;
@@ -203,15 +205,19 @@
 	:global(*::after) {
 		box-sizing: border-box;
 	}
+	@media (max-width: 600px) {
+		:global(:root) {
+			--page-title-gap: var(--space-6);
+		}
+	}
 	:global(h1) {
-		margin-block: 0 var(--space-4);
+		margin-block: 0 var(--page-title-gap);
 		font-size: clamp(1.65rem, 5vw, 2.1rem);
 		letter-spacing: -0.055em;
 		line-height: 1.2;
 	}
 	:global(.tracker-heading) {
 		min-block-size: var(--control-size);
-		margin-block: 0 var(--space-4);
 	}
 	:global(.tracker-page > .compact-pills:not(.new-activity)) {
 		margin-block-start: 0;
@@ -274,6 +280,7 @@
 	}
 
 	:global(html) {
+		scrollbar-gutter: stable;
 		font-family: 'JetBrains Mono', ui-monospace, monospace;
 		line-height: 1.5;
 	}

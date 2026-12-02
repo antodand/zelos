@@ -193,7 +193,12 @@
 				{/if}
 			</div>
 		</div>
-		<p class="pills compact-pills activity-filters">
+		<p
+			class="pills compact-pills activity-filters"
+			data-sveltekit-reload="off"
+			data-sveltekit-noscroll
+			data-sveltekit-keepfocus
+		>
 			{#each filters as [filter, title] (filter)}
 				<a
 					aria-current={data.filter === filter ? 'page' : undefined}
@@ -560,7 +565,7 @@
 		margin: 0;
 	}
 	.daily-heading .activity-filters {
-		margin-block: var(--space-4) var(--space-3);
+		margin-block: var(--page-title-gap) var(--space-2);
 	}
 	.date-actions {
 		display: flex;
@@ -570,7 +575,7 @@
 	@media (max-width: 600px) {
 		.date-tools {
 			grid-template-columns: minmax(0, 1fr);
-			row-gap: var(--space-1);
+			row-gap: var(--page-title-gap);
 		}
 		.date-actions {
 			justify-self: start;
@@ -586,7 +591,7 @@
 		block-size: var(--control-size);
 		padding: 0;
 	}
-	@media (hover: hover) and (pointer: fine) {
+	@media (width > 600px) and (hover: hover) and (pointer: fine) {
 		.date-tools:not(:hover):not(:focus-within) .date-actions:not(.picker-open) {
 			opacity: 0;
 		}

@@ -206,10 +206,11 @@
 						<div class="track" aria-hidden="true">
 							<div class="bar" style:height={percentage(day.percent ?? 0)}></div>
 						</div>
-						{#if day.future}<span aria-label={day.day + ' · Future date'}>
+						{#if day.future}<span class="bar-label" aria-label={day.day + ' · Future date'}>
 								{weekdays[offset(day.day)]}
 							</span>
 						{:else}<a
+								class="bar-label"
 								href={link(day.day, 'day')}
 								aria-label={day.day + ' · ' + percentage(day.percent)}
 							>
@@ -284,6 +285,7 @@
 		margin-block: 1rem;
 	}
 	.period {
+		margin-block: var(--space-2) var(--space-8);
 		align-items: center;
 	}
 	.period-controls {
@@ -382,7 +384,7 @@
 		text-align: center;
 		font-size: clamp(0.67rem, 2.5vw, 0.9rem);
 	}
-	.bars a {
+	.bar-label {
 		display: block;
 		padding-block: 0.5rem;
 	}
