@@ -46,11 +46,7 @@
 		<h2><label for="theme">Theme</label></h2>
 		<div class="theme-field">
 			<span aria-hidden="true"><Icon name={theme} /></span>
-			<select
-				id="theme"
-				value={theme}
-				onchange={({ currentTarget }) => apply(currentTarget.value)}
-			>
+			<select id="theme" value={theme} onchange={({ currentTarget }) => apply(currentTarget.value)}>
 				{#each Object.entries(themes) as [key, label] (key)}<option value={key}>
 						{label}
 					</option>{/each}
