@@ -135,9 +135,9 @@ test('restore invalidates sessions while preserving history', async () => {
 	useDatabase(filename, ({ sqlite }) => {
 		sqlite.exec(`INSERT INTO administrators VALUES (1,'synthetic','fixture');
 		INSERT INTO sessions VALUES ('fixture',1,9999999999999);
-		INSERT INTO activities VALUES (1,'Synthetic','',1,1,'units',1,0);
+		INSERT INTO activities(id,name,icon,duration,quantity,unit,position,archived) VALUES (1,'Synthetic','',1,1,'units',1,0);
 		INSERT INTO activity_periods VALUES (1,1,'2024-01-01',NULL);
-		INSERT INTO daily_entries VALUES (1,'2024-02-29',30,2.5,'sample');`);
+		INSERT INTO daily_entries(activity,day,minutes,amount,revision) VALUES (1,'2024-02-29',30,2.5,'sample');`);
 		const history = () =>
 			['activities', 'activity_periods', 'daily_entries'].map((table) =>
 				sqlite.prepare('SELECT * FROM ' + table).all()
@@ -194,14 +194,14 @@ test('restores a version-matched pre-upgrade backup for rollback and retains per
 	let manual;
 	try {
 		sqlite.pragma('journal_mode = WAL');
-		sqlite.exec(`INSERT INTO activities VALUES (1,'Reading','book',1,1,'pages',1,1);
+		sqlite.exec(`INSERT INTO activities(id,name,icon,duration,quantity,unit,position,archived) VALUES (1,'Reading','book',1,1,'pages',1,1);
 			INSERT INTO activity_periods VALUES (1,1,'2024-01-01','2024-02-01'),(2,1,'2024-02-20','2024-03-01');
-			INSERT INTO daily_entries VALUES (1,'2024-02-29',30,2.5,'fixture');
+			INSERT INTO daily_entries(activity,day,minutes,amount,revision) VALUES (1,'2024-02-29',30,2.5,'fixture');
 			INSERT INTO sessions VALUES ('synthetic-session',1,9999999999999);`);
 		original = exportData(db);
 		expect(original).toEqual({
 			format: 'zelos-personal-data',
-			version: 1,
+			version: 2,
 			timeZone: 'Europe/Rome',
 			activities: [
 				{
@@ -212,14 +212,15 @@ test('restores a version-matched pre-upgrade backup for rollback and retains per
 					quantity: true,
 					unit: 'pages',
 					position: 1,
-					archived: true
+					archived: true,
+					deleted: false
 				}
 			],
 			periods: [
 				{ id: 1, activity: 1, start: '2024-01-01', end: '2024-02-01' },
 				{ id: 2, activity: 1, start: '2024-02-20', end: '2024-03-01' }
 			],
-			entries: [{ activity: 1, day: '2024-02-29', minutes: 30, amount: 2.5 }]
+			entries: [{ activity: 1, day: '2024-02-29', minutes: 30, amount: 2.5, unit: null }]
 		});
 		manual = await createBackup(sqlite, directory);
 	} finally {

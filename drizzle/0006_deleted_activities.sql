@@ -1,0 +1,1 @@
+ALTER TABLE `activities` ADD `deleted` integer DEFAULT false NOT NULL;

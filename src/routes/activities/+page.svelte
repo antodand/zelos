@@ -7,7 +7,9 @@
 	import Nav from '../../lib/tracker/Nav.svelte';
 	import Icon from '../../lib/tracker/Icon.svelte';
 	let { data, form }: PageProps = $props();
-	let rows = $derived(data.rows.filter((r) => r.archived === data.archived));
+	let rows = $derived(data.rows.filter((r) => !r.deleted && r.archived === data.archived));
+	let deleting = $state<(typeof data.rows)[number]>();
+	let removal: HTMLDialogElement;
 	let editor: HTMLDialogElement;
 	let selected = $state<(typeof data.rows)[number] | null>();
 	let saving = $state(false);
@@ -22,6 +24,7 @@
 	onMount(() => {
 		if (data.openCreate) void openEditor(null);
 	});
+	let expanded = $state<number | null>(null);
 	let dragged = $state(0);
 	let over = $state(0);
 	function rowAt(event: PointerEvent) {
@@ -47,6 +50,17 @@
 	}
 </script>
 
+<svelte:window
+	onclick={(event: MouseEvent) => {
+		if (event.target instanceof Element && !event.target.closest('[data-row]')) expanded = null;
+	}}
+	onkeydown={(event: KeyboardEvent) => {
+		if (event.key === 'Escape' && expanded !== null && !editor.open) {
+			document.getElementById('row-toggle-' + expanded)?.focus();
+			expanded = null;
+		}
+	}}
+/>
 <Nav />
 <main class="tracker-page">
 	<h1 class="tracker-heading">Manage activities</h1>
@@ -103,15 +117,23 @@
 				</button>
 			{/if}
 			<h2>
+				<button
+					class="row-toggle"
+					id={'row-toggle-' + row.id}
+					aria-label={'Actions for ' + row.name}
+					aria-expanded={expanded === row.id}
+					aria-controls={'actions-' + row.id}
+					onclick={() => (expanded = expanded === row.id ? null : row.id)}
+				></button>
 				<span class="activity-icon"><Icon name={row.icon} size={24} /></span><span
 					class="activity-name"
 				>
 					{row.name}
 				</span>
 			</h2>
-			<div class="actions">
+			<div class="actions" id={'actions-' + row.id} class:expanded={expanded === row.id}>
 				<button type="button" aria-label="Edit" title="Edit" onclick={() => openEditor(row)}>
-					<Icon name="edit" />
+					<Icon name="edit" /><span>Edit</span>
 				</button>
 				<form method="POST">
 					<input type="hidden" name="id" value={row.id} /><button
@@ -120,25 +142,22 @@
 						aria-label={row.archived ? 'Restore' : 'Archive'}
 						title={row.archived ? 'Restore' : 'Archive'}
 					>
-						<Icon name={row.archived ? 'restore' : 'archive'} />
+						<Icon name={row.archived ? 'restore' : 'archive'} /><span>
+							{row.archived ? 'Restore' : 'Archive'}
+						</span>
 					</button>
 				</form>
-				<form
-					method="POST"
-					onsubmit={(e) => {
-						if (!confirm('Permanently delete this activity and all its entries?'))
-							e.preventDefault();
-						else (e.currentTarget.elements.namedItem('confirm') as HTMLInputElement).value = 'yes';
+				<button
+					type="button"
+					aria-label="Delete"
+					title="Delete"
+					onclick={() => {
+						deleting = row;
+						removal.showModal();
 					}}
 				>
-					<input type="hidden" name="confirm" /><input
-						type="hidden"
-						name="id"
-						value={row.id}
-					/><button name="op" value="delete" aria-label="Delete" title="Delete">
-						<Icon name="delete" />
-					</button>
-				</form>
+					<Icon name="delete" /><span>Delete</span>
+				</button>
 			</div>
 		</section>{:else}<p>No {data.archived ? 'archived' : 'active'} activities.</p>{/each}
 	<p class="pills compact-pills new-activity">
@@ -148,6 +167,29 @@
 	</p>
 </main>
 
+<dialog bind:this={removal} aria-labelledby="delete-title">
+	{#if deleting}
+		<h2 id="delete-title">Delete {deleting.name}?</h2>
+		<form
+			method="POST"
+			onsubmit={(e) => {
+				if (
+					(e.submitter as HTMLButtonElement)?.value === 'delete' &&
+					!confirm('Permanently erase this activity and its history?')
+				)
+					e.preventDefault();
+			}}
+		>
+			<input type="hidden" name="id" value={deleting.id} /><input
+				type="hidden"
+				name="confirm"
+				value="yes"
+			/>
+			<button name="op" value="retain">Delete and keep history</button>
+			<button name="op" value="delete">Delete activity and history</button>
+			<button type="button" onclick={() => removal.close()}>Cancel</button>
+		</form>{/if}
+</dialog>
 <dialog
 	bind:this={editor}
 	aria-labelledby="edit-title"
@@ -212,7 +254,7 @@
 		>
 			<input type="hidden" name="op" value={selected ? 'edit' : 'create'} />
 			{#if selected}<input type="hidden" name="id" value={selected.id} />{/if}
-			<ActivityFields row={selected} {saving} />
+			<ActivityFields row={selected} candidates={data.rows} {saving} />
 			{#if editError}<p role="alert">{editError}</p>{/if}
 		</form>
 	{/if}
@@ -222,8 +264,8 @@
 	dialog {
 		width: min(26rem, 85vw);
 		max-height: 85dvh;
-		border: 0;
-		border-radius: var(--radius);
+		border: 1px solid var(--outline-soft);
+		border-radius: 12px;
 		background: var(--surface);
 		color: inherit;
 		padding: clamp(1rem, 4vw, 1.75rem);
@@ -248,6 +290,7 @@
 		display: none;
 	}
 	section {
+		border: 1px solid var(--outline-soft);
 		border-radius: var(--radius);
 		padding: var(--space-1) var(--space-3);
 		margin-block: 0 var(--space-2);
@@ -263,7 +306,8 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: 1rem;
+		font-weight: 500;
 		overflow-wrap: anywhere;
 	}
 	.activity-icon {
@@ -301,6 +345,9 @@
 		align-items: center;
 		gap: 0.35rem;
 	}
+	.actions button[aria-label='Delete'] {
+		color: var(--danger);
+	}
 	.actions form {
 		margin: 0;
 	}
@@ -310,13 +357,54 @@
 		width: 44px;
 		padding: 0;
 	}
-	@media (hover: hover) and (pointer: fine) {
+	.row-toggle,
+	.actions button span {
+		display: none;
+	}
+	@media (min-width: 721px) and (hover: hover) and (pointer: fine) {
 		section:not(:hover):not(:focus-within):not(.dragging) .actions {
 			opacity: 0;
 			pointer-events: none;
 		}
 	}
-	@media (max-width: 600px) {
+	@media (max-width: 720px), (hover: none), (pointer: coarse) {
+		h2 {
+			position: relative;
+			grid-column: 2 / -1;
+			min-height: var(--control-size);
+		}
+		.row-toggle {
+			display: block;
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			background: transparent;
+			border: 0;
+		}
+		.actions:not(.expanded) {
+			display: none;
+		}
+		.actions.expanded {
+			grid-column: 1 / -1;
+			justify-content: stretch;
+			flex-wrap: wrap;
+			padding-block: 4px;
+		}
+		.actions form,
+		.actions > button {
+			flex: 1;
+		}
+		.actions button {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 4px;
+			width: 100%;
+		}
+		.actions button span {
+			display: inline;
+		}
+
 		section {
 			column-gap: var(--space-1);
 			padding-inline: var(--space-1);

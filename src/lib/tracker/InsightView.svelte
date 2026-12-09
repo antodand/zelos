@@ -79,7 +79,7 @@
 				: metric === 'duration'
 					? durationText(amount)
 					: metric === 'quantity'
-						? amountText(amount) + ' ' + (data.activity?.unit ?? '')
+						? amountText(amount) + ' ' + (day.completed[0]?.unit ?? data.activity?.unit ?? '')
 						: percentage(amount);
 		return day.day + ' · ' + formatted;
 	}
@@ -107,9 +107,12 @@
 	{/if}
 {/snippet}
 
-{#snippet periodNavigation()}
-	<header class="period">
-		<div class="period-controls" data-view={data.view}>
+<svelte:head><title>Insight · Zelos</title></svelte:head>
+<Nav />
+<main class="tracker-page">
+	<header class="date-heading">
+		<h1 class="tracker-heading">Insight</h1>
+		<div class="period-controls date-controls" data-view={data.view}>
 			{#if data.previous}<a
 					class="button-link"
 					aria-label="Previous period"
@@ -135,38 +138,15 @@
 				</a>
 			{:else}<button disabled aria-label="Next period"><Icon name="arrow-right" /></button>{/if}
 			{#if data.day !== data.today}<a
-					class="button-link"
+					class="button-link today"
 					href={link(data.today)}
 					aria-label="Today"
 					title="Today"
 				>
-					<Icon name="today" />
+					Today
 				</a>{/if}
 		</div>
-		<div class="activity-filter">
-			<select
-				name="activity"
-				aria-label="Activity"
-				value={data.activity?.id ?? ''}
-				onchange={(event) => {
-					void goto(link(data.day, data.view, event.currentTarget.value));
-				}}
-			>
-				<option value="">All activities</option>
-				{#each data.options as activity (activity.id)}
-					<option value={activity.id}>
-						{activity.name}{activity.archived ? ' (archived)' : ''}
-					</option>
-				{/each}
-			</select>
-		</div>
 	</header>
-{/snippet}
-
-<svelte:head><title>Insight · Zelos</title></svelte:head>
-<Nav />
-<main class="tracker-page">
-	<h1 class="tracker-heading">Insight</h1>
 	<nav class="pills compact-pills" aria-label="Insight period">
 		{#each views as view (view)}
 			<a href={link(data.day, view)} aria-current={data.view === view ? 'page' : undefined}>
@@ -175,14 +155,30 @@
 		{/each}
 	</nav>
 
-	{#if data.view === 'day' || data.view === 'week'}
-		{@render periodNavigation()}
-	{/if}
+	<div class="activity-filter">
+		<select
+			name="activity"
+			aria-label="Activity"
+			value={data.activity?.id ?? ''}
+			onchange={(event) => {
+				void goto(link(data.day, data.view, event.currentTarget.value));
+			}}
+		>
+			<option value="">All activities</option>
+			{#each data.options as activity (activity.id)}
+				<option value={activity.id}>
+					{activity.name}{activity.archived ? ' (archived)' : ''}
+				</option>
+			{/each}
+		</select>
+	</div>
 
 	{#if data.view === 'day'}
 		{@const day = data.days[0]}
-		<p>
-			<strong>{percentage(day.percent)}</strong> · {day.completed.length} of {day.applicable} completed
+		<p class="completion-summary">
+			<span>{day.completed.length} of {day.applicable} completed</span><strong>
+				{percentage(day.percent)}
+			</strong>
 		</p>
 		{#if day.completed.length}
 			<ul class="completed">
@@ -191,14 +187,19 @@
 					<li>
 						<Icon name={activity?.icon ?? 'check'} /> <strong>{activity?.name}</strong>
 						{#if entry.minutes}<span>{durationText(entry.minutes)}</span>{/if}
-						{#if entry.amount}<span>{amountText(entry.amount)} {activity?.unit}</span>{/if}
+						{#if entry.amount}<span>
+								{amountText(entry.amount)}
+								{entry.unit ?? activity?.unit}
+							</span>{/if}
 					</li>
 				{/each}
 			</ul>
 		{/if}
 	{:else}
+		<p class="completion-summary average">
+			<span>Average completion</span> <strong>{percentage(data.average)}</strong>
+		</p>
 		{#if data.view === 'week'}
-			<p>Average completion <strong>{percentage(data.average)}</strong></p>
 			<ul class="bars" aria-label="Daily completion">
 				{#each data.days as day (day.day)}
 					<li>
@@ -230,7 +231,6 @@
 					</select>
 				</label>
 			{/if}
-			{@render periodNavigation()}
 			{#if data.view === 'year'}
 				<div
 					class="heatmap annual"
@@ -263,80 +263,30 @@
 					{#each data.days as day (day.day)}{@render cell(day)}{/each}
 				</div>
 			{/if}
-			<p>Average completion <strong>{percentage(data.average)}</strong></p>
-			<p class="legend">
-				{#if metric === 'completion'}0% · 100%
-				{:else}Scale: 0–{metric === 'duration'
-						? durationText(scale)
-						: amountText(scale) + ' ' + (data.activity?.unit ?? '')}{/if}
-				<span>N/A: no applicable activity</span><span>Muted dates: future</span>
-			</p>
 		{/if}
 	{/if}
 </main>
 
 <style>
-	.period,
-	.legend {
-		display: flex;
-		align-items: end;
-		flex-wrap: wrap;
-		gap: 0.65rem;
-		margin-block: 1rem;
+	.date-heading {
+		margin-bottom: var(--page-title-gap);
 	}
-	.period {
-		margin-block: var(--space-2) var(--space-8);
-		align-items: center;
-	}
-	.period-controls {
-		--period-gap: 0.65rem;
-		--period-label-size: 10ch;
-		display: grid;
-		flex: 0 0
-			min(100%, calc(3 * var(--control-size) + 3 * var(--period-gap) + var(--period-label-size)));
-		grid-template-columns: var(--control-size) minmax(0, max-content) repeat(
-				2,
-				var(--control-size)
-			);
-		align-items: center;
-		gap: var(--period-gap);
-		min-inline-size: 0;
-	}
-	.period-controls[data-view='week'] {
-		--period-label-size: 23ch;
-	}
-	.period-controls[data-view='month'] {
-		--period-label-size: 14ch;
-	}
-	.period-controls[data-view='year'] {
-		--period-label-size: 4ch;
-	}
-	.period-controls :is(a, button) {
-		display: grid;
-		place-items: center;
-		inline-size: var(--control-size);
-		block-size: var(--control-size);
-		padding: 0;
+	.date-heading h1 {
+		margin: 0;
 	}
 	.period-controls h2 {
+		text-align: center;
 		line-height: 1.25;
+		padding: 8px;
 	}
-	@media (max-width: 600px) {
-		.period-controls {
-			flex-basis: 100%;
-			grid-template-columns: var(--control-size) minmax(0, 1fr) var(--control-size);
-			grid-auto-columns: var(--control-size);
-			grid-auto-flow: column;
-			gap: var(--space-1);
-		}
-		.period-controls time {
-			white-space: nowrap;
-		}
-		.period-controls h2 {
-			text-align: center;
-		}
+	.period-controls time {
+		white-space: nowrap;
+	}
+	.period-controls .today {
+		inline-size: auto;
 	}
 	.activity-filter {
+		margin-block-start: var(--space-3);
 		position: relative;
 		inline-size: min(100%, 13rem);
 	}
@@ -367,7 +317,31 @@
 		padding: 0;
 		list-style: none;
 	}
+	.completion-summary {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-block: var(--space-2) var(--space-4);
+	}
+	.completion-summary.average {
+		margin-block: var(--space-4);
+		display: grid;
+		justify-content: center;
+		justify-items: center;
+		gap: var(--space-1);
+	}
+	.average + :is(.bars, .metric, .heatmap) {
+		margin-block-start: 0;
+	}
+	.completion-summary strong {
+		color: var(--accent);
+		font-size: 1.5rem;
+		font-variant-numeric: tabular-nums;
+	}
 	.completed li {
+		border: 1px solid var(--outline-soft);
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
@@ -394,6 +368,11 @@
 		height: 8rem;
 		background: var(--surface);
 		border-radius: var(--radius);
+	}
+	@media (min-width: 721px) and (pointer: fine) {
+		.track {
+			height: clamp(14rem, 30vh, 22rem);
+		}
 	}
 	.bar {
 		background: var(--accent);
@@ -449,7 +428,6 @@
 		filter: brightness(0.82);
 		box-shadow: inset 0 0 0 999px rgb(128 128 128 / 12%);
 	}
-	.legend,
 	.metric {
 		font-size: 0.85rem;
 	}

@@ -2,20 +2,25 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
+		<link rel="icon" type="image/png" sizes="192x192" href="/zelos-192.png" />
+		<link rel="apple-touch-icon" href="/zelos-192.png" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
 		<script>
 			try {
 				const theme = localStorage.getItem('zelos-theme');
-				if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+				if (theme === 'light' || theme === 'dark' || theme === 'oled')
+					document.documentElement.dataset.theme = theme;
+				if (localStorage.getItem('zelos-system-dark') === 'oled')
+					document.documentElement.dataset.systemDark = 'oled';
 			} catch {
 				// The system preference still applies when storage is unavailable.
 			}
 		</script>
 		%sveltekit.head%
 	</head>
-	<body data-sveltekit-preload-data="off" data-sveltekit-reload>
+	<body data-sveltekit-preload-data="off">
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

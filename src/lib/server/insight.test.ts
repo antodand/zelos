@@ -108,7 +108,7 @@ test('Insight follows the earliest remaining completion across corrections and r
 				readInsight(tx, { start: day, end: day }, today, id).days[0].percent;
 			saveActivity(tx, form({ name: 'Reading', duration: 'on' }), first);
 			saveActivity(tx, form({ name: 'Running' }), first);
-			expect(readDay(db, first, '2024-12').rows).toHaveLength(2);
+			expect(readDay(db, first).rows).toHaveLength(2);
 			expect(percent(first)).toBeNull();
 			record(tx, form({ id: '1', day: eleventh, op: 'values', minutes: '15', mode: 'add' }), today);
 			expect(percent('2024-12-10', 1)).toBeNull();
@@ -118,13 +118,13 @@ test('Insight follows the earliest remaining completion across corrections and r
 			expect(percent(fifth)).toBe(100);
 			expect(percent('2024-12-06')).toBe(0);
 			for (const day of [fifth, eleventh]) {
-				const revision = readDay(db, day, '2024-12').rows[0].entry!.revision;
+				const revision = readDay(db, day).rows[0].entry!.revision;
 				record(tx, form({ id: '1', day, op: 'clear', revision, confirm: 'yes' }), today);
 				expect(percent(day)).toBeNull();
 				if (day === fifth) expect(percent(eleventh)).toBe(100);
 			}
 			expect(percent(today)).toBeNull();
-			expect(readDay(db, today, '2024-12').rows).toHaveLength(2);
+			expect(readDay(db, today).rows).toHaveLength(2);
 		});
 	} finally {
 		sqlite.close();

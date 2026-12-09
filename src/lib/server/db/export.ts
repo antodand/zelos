@@ -4,7 +4,7 @@ import { activities, periods, entries } from './schema.ts';
 export function exportData(db: ReturnType<typeof openDatabase>['db']) {
 	return db.transaction((tx) => ({
 		format: 'zelos-personal-data',
-		version: 1,
+		version: 2,
 		timeZone: 'Europe/Rome',
 		activities: tx
 			.select({
@@ -15,6 +15,7 @@ export function exportData(db: ReturnType<typeof openDatabase>['db']) {
 				quantity: activities.quantity,
 				unit: activities.unit,
 				position: activities.position,
+				deleted: activities.deleted,
 				archived: activities.archived
 			})
 			.from(activities)
@@ -35,6 +36,7 @@ export function exportData(db: ReturnType<typeof openDatabase>['db']) {
 				activity: entries.activity,
 				day: entries.day,
 				minutes: entries.minutes,
+				unit: entries.unit,
 				amount: entries.amount
 			})
 			.from(entries)

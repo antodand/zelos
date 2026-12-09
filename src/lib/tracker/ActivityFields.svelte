@@ -4,11 +4,17 @@
 	import type { activities } from '../server/db/schema';
 	let {
 		row,
+		candidates = [],
 		saving = false
 	}: {
 		row: typeof activities.$inferSelect | null;
+		candidates?: (typeof activities.$inferSelect)[];
 		saving?: boolean;
 	} = $props();
+	let name = $derived(row?.name ?? '');
+	let matches = $derived(
+		row ? [] : candidates.filter((a) => a.name.trim().toLowerCase() === name.trim().toLowerCase())
+	);
 	let picker: HTMLDetailsElement;
 	let iconToggle: HTMLElement;
 	let unit = $derived(row?.unit ?? '');
@@ -51,7 +57,7 @@
 		placeholder="Name"
 		required
 		maxlength="100"
-		value={row?.name ?? ''}
+		bind:value={name}
 	/>
 </div>
 {#snippet checkboxIcons()}
@@ -84,6 +90,24 @@
 		/>
 	{/if}
 </fieldset>
+{#if matches.length}
+	{#key matches.map((a) => a.id).join(',')}
+		<fieldset>
+			<legend>Matching activity history</legend>
+			<label>
+				Activity<select name="match" required>
+					{#each matches as match (match.id)}<option value={match.id}>
+							{match.name} · {match.deleted ? 'Deleted' : match.archived ? 'Archived' : 'Active'} · #{match.id}
+						</option>{/each}
+				</select>
+			</label>
+			<label><input type="radio" name="history" value="keep" required />Preserve history</label>
+			<label>
+				<input type="radio" name="history" value="replace" required />Start fresh and permanently
+				erase the selected history
+			</label>
+			<input type="hidden" name="confirm" value="yes" />
+		</fieldset>{/key}{/if}
 <button class="primary" disabled={saving}>Save activity</button>
 
 <style>
@@ -93,11 +117,12 @@
 		grid-template-columns: var(--tracking-check-size) minmax(0, 1fr);
 		column-gap: var(--space-3);
 		min-inline-size: 0;
-		margin: 0;
-		padding: 0;
+		margin: var(--space-2) 0;
+		padding: var(--space-3);
+		border: 1px solid var(--outline-soft);
 	}
 	.tracking-fields legend {
-		padding: 0;
+		padding-inline: var(--space-1);
 	}
 	.tracking-fields label {
 		grid-column: 1 / -1;
@@ -125,6 +150,10 @@
 	}
 	.tracking-check:has(input:focus-visible) {
 		background: var(--focus-surface);
+	}
+	.checked,
+	.icon-grid button[aria-pressed='true'] {
+		color: var(--accent);
 	}
 	.tracking-check input:checked ~ .unchecked,
 	.tracking-check input:not(:checked) ~ .checked {

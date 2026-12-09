@@ -91,8 +91,8 @@ test('changing configuration preserves measurements and historical availability'
 			const before = history(tx, 1);
 			saveActivity(tx, form({ name: 'Nuovo nome', icon: '📖' }), today, 1);
 			expect(history(tx, 1)).toEqual(before);
-			expect(readDay(db, '2026-03-02', '2026-03').rows).toHaveLength(1);
-			const { rows, marked } = readDay(db, '2026-03-07', '2026-03');
+			expect(readDay(db, '2026-03-02').rows).toHaveLength(1);
+			const { rows } = readDay(db, '2026-03-07');
 			expect(rows[0].activity).toMatchObject({
 				name: 'Nuovo nome',
 				icon: '📖',
@@ -100,10 +100,10 @@ test('changing configuration preserves measurements and historical availability'
 				unit: 'pagine'
 			});
 			expect(rows[0].entry?.amount).toBe(8);
-			expect(marked).toEqual(['2026-03-07']);
 			expect(() => manage(tx, form({ op: 'delete', id: '1' }), today)).toThrow();
 			manage(tx, form({ op: 'delete', id: '1', confirm: 'yes' }), today);
-			expect(readDay(db, '2026-03-07', '2026-03').marked).toEqual([]);
+			expect(readDay(db, '2026-03-07').rows).toHaveLength(0);
+			expect(tx.select().from(entries).all()).toHaveLength(0);
 		});
 	} finally {
 		sqlite.close();

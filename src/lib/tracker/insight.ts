@@ -20,7 +20,13 @@ export function insightRange(view: View, day: string) {
 }
 
 type Period = { id: number; activity: number; start: string; end: string | null };
-type Entry = { activity: number; day: string; minutes: number; amount: number };
+type Entry = {
+	unit?: string | null;
+	activity: number;
+	day: string;
+	minutes: number;
+	amount: number;
+};
 
 export function calculateInsight(
 	range: { start: string; end: string },

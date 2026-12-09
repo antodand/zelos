@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { error } from '@sveltejs/kit';
-import { and, eq, gt, isNull, lte, or, between, count, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, count, sql } from 'drizzle-orm';
 import { activities, entries, periods } from './db/schema';
 import { field } from './auth/http';
 import { validDay, totals } from '../tracker/common';
@@ -11,6 +11,7 @@ function applicable(day: string) {
 	const start = sql<string>`(select initial.start from activity_periods as initial
 		where initial.activity = ${activities.id} order by initial.id limit 1)`;
 	return and(
+		eq(activities.deleted, false),
 		lte(start, day),
 		lte(periods.start, day),
 		or(isNull(periods.end), gt(periods.end, day))
@@ -19,7 +20,7 @@ function applicable(day: string) {
 export function checkDay(day: string, today: string) {
 	if (!validDay(day) || day > today) error(400, 'Choose a valid date on or before today.');
 }
-export function readDay(db: Db, day: string, month: string) {
+export function readDay(db: Db, day: string) {
 	const rows = db
 		.select({ activity: activities, entry: entries })
 		.from(activities)
@@ -27,13 +28,7 @@ export function readDay(db: Db, day: string, month: string) {
 		.leftJoin(entries, and(eq(entries.activity, activities.id), eq(entries.day, day)))
 		.orderBy(activities.position, activities.id)
 		.all();
-	const marked = db
-		.selectDistinct({ day: entries.day })
-		.from(entries)
-		.where(between(entries.day, month + '-01', month + '-31'))
-		.all()
-		.map((r) => r.day);
-	return { rows, marked, activityCount: db.select({ n: count() }).from(activities).get()!.n };
+	return { rows, activityCount: db.select({ n: count() }).from(activities).get()!.n };
 }
 export function record(tx: Tx, f: FormData, today: string) {
 	const id = Number(field(f, 'id')),
@@ -55,7 +50,7 @@ export function record(tx: Tx, f: FormData, today: string) {
 		if (previous && (previous.minutes || previous.amount) && field(f, 'confirm') !== 'yes')
 			error(400, 'Confirm removal of the values.');
 		tx.delete(entries).where(key).run();
-		return;
+		return { day, id, entry: null };
 	}
 	let values = { minutes: previous?.minutes ?? 0, amount: previous?.amount ?? 0 };
 	if (op === 'values') {
@@ -69,11 +64,16 @@ export function record(tx: Tx, f: FormData, today: string) {
 		} catch (e) {
 			error(400, e instanceof Error ? e.message : 'Invalid values.');
 		}
-		if (!previous && !values.minutes && !values.amount) return;
+		if (!previous && !values.minutes && !values.amount) return { day, id, entry: null };
 	} else if (op !== 'check') error(400, 'Invalid operation.');
-	const changes = { ...values, revision: randomUUID() };
+	const changes = {
+		...values,
+		unit: previous?.amount ? (previous.unit ?? row.unit) : row.unit,
+		revision: randomUUID()
+	};
 	tx.insert(entries)
 		.values({ activity: id, day, ...changes })
 		.onConflictDoUpdate({ target: [entries.activity, entries.day], set: changes })
 		.run();
+	return { day, id, entry: { activity: id, day, ...changes } };
 }

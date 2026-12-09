@@ -30,7 +30,7 @@ export const actions: Actions = {
 				saveActivity(tx, form, today, id);
 			});
 		} catch (error) {
-			if (isHttpError(error, 400) || isHttpError(error, 404))
+			if (isHttpError(error, 400) || isHttpError(error, 404) || isHttpError(error, 409))
 				return fail(error.status, { message: error.body.message });
 			throw error;
 		}

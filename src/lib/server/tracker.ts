@@ -12,14 +12,14 @@ export function authorize(event: Pick<RequestEvent, 'cookies'>) {
 	if (!token || !withDatabase((db) => findSession(db, token)))
 		redirect(303, withDatabase(configured) ? '/login' : '/setup');
 }
-export async function mutation(
+export async function mutation<T>(
 	event: RequestEvent,
-	run: (tx: Tx, f: FormData, today: string) => void
+	run: (tx: Tx, f: FormData, today: string) => T
 ) {
 	sameOrigin(event);
 	authorize(event);
 	const form = await event.request.formData();
-	withDatabase((db) =>
+	return withDatabase((db) =>
 		db.transaction(
 			(tx) => {
 				const id = form.get('submission');
@@ -40,7 +40,7 @@ export async function mutation(
 					)
 						error(409, 'This request was already saved. Check the current values.');
 				}
-				run(tx, form, clock().today);
+				return run(tx, form, clock().today);
 			},
 			{ behavior: 'immediate' }
 		)
@@ -78,6 +78,32 @@ export function saveActivity(db: Tx, form: FormData, today: string, id?: number)
 		error(400, 'Check the activity name, icon and unit.');
 	const values = { name, icon, unit, duration, quantity };
 	if (id === undefined) {
+		const matches = db
+			.select()
+			.from(activities)
+			.all()
+			.filter((a) => a.name.trim().toLowerCase() === name.toLowerCase());
+		if (matches.length || form.has('match')) {
+			const match = matches.find((a) => a.id === Number(field(form, 'match')));
+			const decision = field(form, 'history');
+			if (!match || !['keep', 'replace'].includes(decision))
+				error(409, 'Choose which activity history to use. Reload if the list changed.');
+			if (decision === 'keep') {
+				if (match.archived) {
+					const restore = new FormData();
+					restore.set('id', String(match.id));
+					restore.set('op', 'restore');
+					manage(db, restore, today);
+				}
+				db.update(activities)
+					.set({ ...values, unit: quantity ? unit : match.unit, deleted: false })
+					.where(eq(activities.id, match.id))
+					.run();
+				return;
+			}
+			if (field(form, 'confirm') !== 'yes') error(400, 'Confirm permanent history deletion.');
+			db.delete(activities).where(eq(activities.id, match.id)).run();
+		}
 		const row = db
 			.insert(activities)
 			.values({ ...values, position: nextPosition(db) })
@@ -99,7 +125,11 @@ export function manage(db: Tx, form: FormData, today: string) {
 		return;
 	}
 	const last = history(db, id).at(-1)!;
-	if (op === 'archive' && !row.archived) {
+	if (op === 'retain' && row.archived) {
+		db.update(activities).set({ deleted: true }).where(eq(activities.id, id)).run();
+		return;
+	}
+	if ((op === 'archive' || op === 'retain') && !row.archived) {
 		const recorded = db
 			.select({ day: entries.day })
 			.from(entries)
@@ -109,7 +139,10 @@ export function manage(db: Tx, form: FormData, today: string) {
 			.set({ end: recorded ? shift(today, 1) : today })
 			.where(eq(periods.id, last.id))
 			.run();
-		db.update(activities).set({ archived: true }).where(eq(activities.id, id)).run();
+		db.update(activities)
+			.set({ archived: true, deleted: op === 'retain' })
+			.where(eq(activities.id, id))
+			.run();
 		return;
 	}
 	if (op === 'restore' && row.archived) {
@@ -117,7 +150,7 @@ export function manage(db: Tx, form: FormData, today: string) {
 			db.update(periods).set({ end: null }).where(eq(periods.id, last.id)).run();
 		else db.insert(periods).values({ activity: id, start: today }).run();
 		db.update(activities)
-			.set({ archived: false, position: nextPosition(db) })
+			.set({ archived: false, deleted: false, position: nextPosition(db) })
 			.where(eq(activities.id, id))
 			.run();
 		return;

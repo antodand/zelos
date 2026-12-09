@@ -7,11 +7,13 @@
 	let submitting = false;
 	function offline() {
 		document.body.hidden = true;
-		location.replace(submitting ? '/connection?unconfirmed=1' : '/connection');
+		const unconfirmed =
+			submitting || !!document.querySelector('main[aria-busy="true"] form[method="POST"]');
+		location.replace(unconfirmed ? '/connection?unconfirmed=1' : '/connection');
 	}
 	function protectedPage() {
 		return (
-			['/', '/insight', '/activities'].includes(location.pathname) ||
+			['/', '/insight', '/activities', '/settings'].includes(location.pathname) ||
 			location.pathname.startsWith('/activities/')
 		);
 	}
@@ -115,8 +117,10 @@
 
 	:global(:root) {
 		color-scheme: light;
-		--background: #f5f5f5;
-		--radius: 0.3rem;
+		--background: #f9f9f7;
+		--radius: 8px;
+		--outline-soft: color-mix(in srgb, var(--line), transparent 50%);
+		--danger: light-dark(#ba1a1a, #ffb4ab);
 		--space-1: 4px;
 		--space-2: 8px;
 		--space-3: 12px;
@@ -130,30 +134,41 @@
 		--field-surface: color-mix(in srgb, var(--surface), var(--text) 6%);
 		--focus-surface: color-mix(in srgb, var(--surface), var(--text) 32%);
 		--hover-surface: color-mix(in srgb, var(--surface), var(--text) 16%);
-		--surface: #fff;
-		--text: #000;
-		--border: #525252;
-		--line: #ccc;
-		--accent: #1a7f37;
+		--surface: #eeeeec;
+		--text: #1a1c1b;
+		--border: #6d7b6b;
+		--line: #bccbb8;
+		--accent: #006e2a;
 	}
-	:global(:root[data-theme='dark']) {
+	:global(:root[data-theme='dark']),
+	:global(:root[data-theme='oled']) {
 		color-scheme: dark;
-		--background: #0a0a0a;
-		--surface: #171717;
-		--text: #f5f5f5;
-		--border: #a3a3a3;
-		--line: #595959;
-		--accent: #3fb950;
+		--background: #121413;
+		--surface: #1e201f;
+		--text: #e2e3e0;
+		--border: #bccbb8;
+		--line: #3d4a3c;
+		--accent: #5bf17b;
 	}
 	@media (prefers-color-scheme: dark) {
 		:global(:root:not([data-theme])) {
 			color-scheme: dark;
-			--background: #0a0a0a;
-			--surface: #171717;
-			--text: #f5f5f5;
-			--border: #a3a3a3;
-			--line: #595959;
-			--accent: #3fb950;
+			--background: #121413;
+			--surface: #1e201f;
+			--text: #e2e3e0;
+			--border: #bccbb8;
+			--line: #3d4a3c;
+			--accent: #5bf17b;
+		}
+	}
+	:global(:root[data-theme='oled']) {
+		--background: #000;
+		--surface: #101010;
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:root:not([data-theme])[data-system-dark='oled']) {
+			--background: #000;
+			--surface: #101010;
 		}
 	}
 	@media (pointer: coarse) {
@@ -275,7 +290,8 @@
 		font-weight: 400;
 	}
 	:global(button.primary) {
-		background: color-mix(in srgb, var(--surface), var(--text) 7%);
+		background: var(--accent);
+		color: var(--background);
 		font-weight: 600;
 	}
 
@@ -283,6 +299,15 @@
 		scrollbar-gutter: stable;
 		font-family: 'JetBrains Mono', ui-monospace, monospace;
 		line-height: 1.5;
+	}
+	:global(body:has(.tracker-nav) main) {
+		max-inline-size: 50rem;
+	}
+	:global(dialog) {
+		font-family: inherit;
+	}
+	:global(.pills a[aria-current='page']) {
+		box-shadow: inset 0 0 0 1px var(--border);
 	}
 	:global(main) {
 		max-inline-size: 40rem;
@@ -340,6 +365,59 @@
 	}
 	:global(:is(a, button, input, select, summary):focus-visible:not(:disabled)) {
 		background: var(--focus-surface);
+	}
+	:global(.date-heading) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+		gap: var(--space-2);
+	}
+	:global(.date-controls) {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		justify-self: end;
+	}
+	@media (max-width: 720px), (max-width: 950px) and (pointer: coarse) {
+		:global(main:has(.date-heading)) {
+			padding-bottom: 64px;
+		}
+		:global(main:has(.date-controls[data-view='week'])) {
+			padding-bottom: 88px;
+		}
+		:global(.date-controls) {
+			position: fixed;
+			z-index: 1;
+			inset: auto 0 calc(var(--nav-size) + env(safe-area-inset-bottom));
+			justify-self: stretch;
+			justify-content: space-between;
+			align-items: center;
+			padding: 8px 16px;
+			background: var(--background);
+			border-block: 1px solid var(--line);
+		}
+	}
+	:global(.date-controls > :is(a, button, input[type='date'])) {
+		box-sizing: border-box;
+		block-size: var(--control-size);
+		padding: 8px;
+		border: 0;
+		border-radius: var(--radius);
+		background: transparent;
+	}
+	:global(.date-controls > :is(a, button)) {
+		display: grid;
+		place-items: center;
+		inline-size: var(--control-size);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		:global(.date-controls > :is(a, button:enabled, input[type='date']):hover) {
+			background: var(--hover-surface);
+		}
+	}
+	:global(.date-controls > :is(a, button, input[type='date']):focus-visible) {
+		outline: 2px solid currentColor;
+		outline-offset: -2px;
 	}
 	@media (forced-colors: active) {
 		:global(:focus-visible) {

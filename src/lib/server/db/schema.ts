@@ -50,6 +50,7 @@ export const activities = sqliteTable('activities', {
 	quantity: integer({ mode: 'boolean' }).notNull(),
 	unit: text().notNull(),
 	position: integer().notNull(),
+	deleted: integer({ mode: 'boolean' }).notNull().default(false),
 	archived: integer({ mode: 'boolean' }).notNull().default(false)
 });
 export const periods = sqliteTable('activity_periods', {
@@ -69,6 +70,7 @@ export const entries = sqliteTable(
 		day: text().notNull(),
 		minutes: integer().notNull(),
 		amount: real().notNull(),
+		unit: text(),
 		revision: text().notNull()
 	},
 	(t) => [primaryKey({ columns: [t.activity, t.day] }), index('entries_day').on(t.day)]

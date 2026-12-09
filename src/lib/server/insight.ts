@@ -37,6 +37,7 @@ export function readInsight(
 			activity: entries.activity,
 			day: entries.day,
 			minutes: entries.minutes,
+			unit: entries.unit,
 			amount: entries.amount
 		})
 		.from(entries)
