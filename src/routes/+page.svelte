@@ -143,46 +143,22 @@
 <Nav />
 <main class="tracker-page" aria-busy={!!saving}>
 	<header class="daily-heading">
-		<div class="date-tools date-heading">
-			<h1>{weekday(data.day)} <time datetime={data.day}>{data.day}</time></h1>
-			<div class="date-controls" data-sveltekit-noscroll data-sveltekit-keepfocus>
-				{#if data.day > '0001-01-01'}<a
-						class="button-link"
-						aria-label="Previous day"
-						title="Previous day"
-						href={resolve(link(shift(data.day, -1)))}
-					>
-						<Icon name="arrow-left" />
-					</a>{:else}<button disabled aria-label="Previous day">
-						<Icon name="arrow-left" />
-					</button>{/if}
-				<label class="native-date">
-					<time datetime={data.day} aria-hidden="true">{data.day}</time>
-					<input
-						type="date"
-						onclick={({ currentTarget }) => currentTarget.showPicker?.()}
-						aria-label="Select date"
-						min="0001-01-01"
-						max={data.today}
-						value={data.day}
-						onchange={({ currentTarget }) => {
-							if (currentTarget.value && currentTarget.validity.valid)
-								void goto(resolve(link(currentTarget.value)), { reset: false });
-						}}
-					/>
-				</label>
-				{#if data.day < data.today}<a
-						class="button-link"
-						aria-label="Next day"
-						title="Next day"
-						href={resolve(link(shift(data.day, 1)))}
-					>
-						<Icon name="arrow-right" />
-					</a>{:else}<button disabled aria-label="Next day">
-						<Icon name="arrow-right" />
-					</button>{/if}
-			</div>
-		</div>
+		<h1>
+			<label class="native-date">
+				<span>{weekday(data.day)} <time datetime={data.day}>{data.day}</time></span><input
+					type="date"
+					onclick={({ currentTarget }) => currentTarget.showPicker?.()}
+					aria-label="Select date"
+					min="0001-01-01"
+					max={data.today}
+					value={data.day}
+					onchange={({ currentTarget }) => {
+						if (currentTarget.value && currentTarget.validity.valid)
+							void goto(resolve(link(currentTarget.value)), { reset: false });
+					}}
+				/>
+			</label>
+		</h1>
 		<p
 			class="pills compact-pills activity-filters"
 			data-sveltekit-reload="off"
@@ -423,7 +399,7 @@
 	.daily-heading {
 		display: block;
 	}
-	.date-tools h1 {
+	.daily-heading h1 {
 		min-block-size: var(--control-size);
 		margin: 0;
 	}
@@ -432,12 +408,11 @@
 	}
 	.native-date {
 		position: relative;
-		display: grid;
-		place-items: center;
+		display: inline-grid;
+		align-items: center;
 		min-height: var(--control-size);
-		padding: 8px;
 		border-radius: var(--radius);
-		font-weight: 700;
+		font: inherit;
 	}
 	.native-date input {
 		position: absolute;
@@ -456,7 +431,7 @@
 			background: var(--hover-surface);
 		}
 	}
-	.date-tools h1 {
+	.daily-heading h1 {
 		font-size: clamp(1.75rem, 4vw, 2.25rem);
 		font-weight: 600;
 		line-height: 1.2;

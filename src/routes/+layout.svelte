@@ -143,8 +143,8 @@
 	:global(:root[data-theme='dark']),
 	:global(:root[data-theme='oled']) {
 		color-scheme: dark;
-		--background: #121413;
-		--surface: #1e201f;
+		--background: #1a1c1b;
+		--surface: #272a28;
 		--text: #e2e3e0;
 		--border: #bccbb8;
 		--line: #3d4a3c;
@@ -153,8 +153,8 @@
 	@media (prefers-color-scheme: dark) {
 		:global(:root:not([data-theme])) {
 			color-scheme: dark;
-			--background: #121413;
-			--surface: #1e201f;
+			--background: #1a1c1b;
+			--surface: #272a28;
 			--text: #e2e3e0;
 			--border: #bccbb8;
 			--line: #3d4a3c;
@@ -342,7 +342,7 @@
 	:global(.button-link) {
 		border: 0;
 		border-radius: var(--radius);
-		background: var(--surface);
+		background: var(--field-surface);
 		color: inherit;
 	}
 	:global(select) {

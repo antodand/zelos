@@ -175,10 +175,11 @@
 
 	{#if data.view === 'day'}
 		{@const day = data.days[0]}
-		<p class="completion-summary">
-			<span>{day.completed.length} of {day.applicable} completed</span><strong>
+		<p class="completion-summary average">
+			<span>Average completion</span><strong>
 				{percentage(day.percent)}
 			</strong>
+			<small>{day.completed.length} of {day.applicable} completed</small>
 		</p>
 		{#if day.completed.length}
 			<ul class="completed">
@@ -358,9 +359,12 @@
 		text-align: center;
 		font-size: clamp(0.67rem, 2.5vw, 0.9rem);
 	}
+	.bars li {
+		display: grid;
+		gap: var(--space-2);
+	}
 	.bar-label {
 		display: block;
-		padding-block: 0.5rem;
 	}
 	.track {
 		display: flex;
