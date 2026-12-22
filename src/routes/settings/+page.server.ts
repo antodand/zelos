@@ -17,6 +17,13 @@ export const load: PageServerLoad = (event) => {
 	}));
 };
 export const actions: Actions = {
+	resetStats: async (event) =>
+		mutation(event, (tx, form) => {
+			if (form.get('confirm') !== 'yes')
+				return fail(400, { message: 'Confirm resetting all stats.' });
+			tx.delete(entries).run();
+			return { message: 'All stats reset.' };
+		}),
 	reset: async (event) =>
 		mutation(event, (tx, form) => {
 			if (form.get('confirm') !== 'yes')

@@ -127,7 +127,7 @@
 		--space-4: 16px;
 		--space-6: 24px;
 		--space-8: 32px;
-		--page-title-gap: var(--space-8);
+		--page-title-gap: 40px;
 		--control-size: 44px;
 		--chip-size: 36px;
 		--activity-control-width: 24px;
@@ -222,7 +222,7 @@
 	}
 	@media (max-width: 600px) {
 		:global(:root) {
-			--page-title-gap: var(--space-6);
+			--page-title-gap: var(--space-8);
 		}
 	}
 	:global(h1) {
@@ -265,7 +265,7 @@
 	}
 	:global(.pills) {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-3);
 		flex-wrap: wrap;
 	}
 	:global(.pills a) {

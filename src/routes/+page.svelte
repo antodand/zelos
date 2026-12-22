@@ -323,7 +323,7 @@
 		grid-template-columns: auto minmax(0, 1fr) var(--control-size);
 		gap: var(--space-2);
 		padding: var(--space-1) var(--space-3);
-		margin-block: 0 var(--space-2);
+		margin-block: 0 var(--space-4);
 		align-items: center;
 		border: 1px solid color-mix(in srgb, var(--line), transparent 55%);
 		border-radius: var(--radius);
@@ -434,6 +434,9 @@
 	}
 	time {
 		font-variant-numeric: tabular-nums;
+	}
+	article.completed {
+		border-color: var(--accent);
 	}
 	.completed strong {
 		text-decoration: line-through;

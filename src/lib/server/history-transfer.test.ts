@@ -1,3 +1,4 @@
+import { completeSetup, createSession, issueToken, withDatabase } from './auth/store';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -84,7 +85,7 @@ test('settings rejects unauthenticated access and cross-origin data changes', as
 		}),
 		cookies: { get: () => undefined }
 	} as unknown as Parameters<typeof actions.import>[0];
-	for (const action of [actions.import, actions.reset])
+	for (const action of [actions.import, actions.reset, actions.resetStats])
 		await expect(action(event)).rejects.toMatchObject({ status: 403 });
 	const directory = await mkdtemp(join(tmpdir(), 'zelos-settings-test-'));
 	try {
@@ -94,13 +95,52 @@ test('settings rejects unauthenticated access and cross-origin data changes', as
 		expect(() => load(event as Parameters<typeof load>[0])).toThrow(
 			expect.objectContaining({ status: 303 })
 		);
-		for (const action of [actions.import, actions.reset])
+		for (const action of [actions.import, actions.reset, actions.resetStats])
 			await expect(
 				action({
 					...event,
 					request: new Request(event.url, { method: 'POST', headers: { origin: event.url.origin } })
 				})
 			).rejects.toMatchObject({ status: 303 });
+	} finally {
+		vi.unstubAllEnvs();
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test('resetting stats requires confirmation and preserves activities and periods', async () => {
+	const { actions } = await import('../../routes/settings/+page.server');
+	const directory = await mkdtemp(join(tmpdir(), 'zelos-stats-'));
+	try {
+		const filename = join(directory, 'stats.sqlite');
+		await migrateDatabase(filename, 'drizzle');
+		vi.stubEnv('ZELOS_DB_PATH', filename);
+		const session = withDatabase((db) => {
+			completeSetup(db, issueToken(db)!, 'admin', 'test-hash');
+			const day = '2026-01-03';
+			db.transaction((tx) => {
+				saveActivity(tx, fields({ name: 'Reading' }), day);
+				record(tx, fields({ op: 'check', id: '1', day }), day);
+			});
+			return createSession(db, 1);
+		});
+		const url = new URL('http://localhost/settings');
+		const reset = (confirm: string) =>
+			actions.resetStats({
+				url,
+				request: new Request(url, {
+					method: 'POST',
+					headers: { origin: url.origin },
+					body: fields({ confirm })
+				}),
+				cookies: { get: () => session }
+			} as unknown as Parameters<typeof actions.resetStats>[0]);
+		const before = withDatabase(exportData);
+		expect(before.entries).toHaveLength(1);
+		expect(await reset('')).toMatchObject({ status: 400 });
+		expect(withDatabase(exportData)).toEqual(before);
+		await reset('yes');
+		expect(withDatabase(exportData)).toEqual({ ...before, entries: [] });
 	} finally {
 		vi.unstubAllEnvs();
 		await rm(directory, { recursive: true, force: true });

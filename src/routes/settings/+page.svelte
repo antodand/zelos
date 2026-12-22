@@ -8,7 +8,7 @@
 	let { data, form }: PageProps = $props();
 	let theme = $state('system'),
 		busy = $state(false),
-		reset = $state(false),
+		reset = $state<'stats' | 'all' | null>(null),
 		preview = $derived(form?.preview);
 	const themes = { system: 'System', light: 'Light', dark: 'Dark', oled: 'OLED' };
 	let fileInput: HTMLInputElement;
@@ -129,15 +129,28 @@
 		</form>
 	</section>
 	<div class="danger-actions">
-		{#if reset}<form method="POST" action="?/reset">
+		{#if reset === 'stats'}
+			<form method="POST" action="?/resetStats">
+				<p>
+					Permanently delete all daily entries, including retained history? Your activities and
+					settings will stay unchanged.
+				</p>
+				<button class="danger" name="confirm" value="yes">Confirm reset all stats</button>
+				<button type="button" onclick={() => (reset = null)}>Cancel</button>
+			</form>
+		{:else if reset === 'all'}<form method="POST" action="?/reset">
 				<p>
 					Permanently delete all activities and history, including retained history? Your account
 					will remain available.
 				</p>
 				<button class="danger" name="confirm" value="yes">
 					<Icon name="delete" />Permanently delete all data
-				</button><button type="button" onclick={() => (reset = false)}> Cancel </button>
-			</form>{:else}<button class="danger" onclick={() => (reset = true)}>
+				</button><button type="button" onclick={() => (reset = null)}> Cancel </button>
+			</form>{:else}
+			<button class="danger" disabled={busy || !data.entries} onclick={() => (reset = 'stats')}>
+				Reset all stats
+			</button>
+			<button class="danger" disabled={busy} onclick={() => (reset = 'all')}>
 				<Icon name="delete" />Delete all data
 			</button>{/if}
 	</div>
@@ -192,6 +205,8 @@
 		outline-offset: 2px;
 	}
 	.danger-actions {
+		display: grid;
+		gap: var(--space-3);
 		margin-bottom: 12px;
 	}
 

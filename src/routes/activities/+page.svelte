@@ -293,7 +293,7 @@
 		border: 1px solid var(--outline-soft);
 		border-radius: var(--radius);
 		padding: var(--space-1) var(--space-3);
-		margin-block: 0 var(--space-2);
+		margin-block: 0 var(--space-4);
 		background: var(--surface);
 		display: grid;
 		grid-template-columns: var(--activity-control-width) minmax(0, 1fr) auto;

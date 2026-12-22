@@ -23,7 +23,7 @@
 			title="Daily log"
 			aria-current={page.url.pathname === '/' ? 'page' : undefined}
 		>
-			<Icon name="daily" />
+			<Icon name="daily" /><span>Daily</span>
 		</a>
 		<a
 			class="nav-control hover-control"
@@ -33,16 +33,16 @@
 			aria-current={page.url.pathname === '/insight' ? 'page' : undefined}
 			data-sveltekit-preload-data="off"
 		>
-			<Icon name="insight" />
+			<Icon name="insight" /><span>Insight</span>
 		</a>
 		<a
 			class="nav-control hover-control"
 			href={resolve('/activities')}
-			aria-label="Activities"
-			title="Activities"
+			aria-label="Manage activities"
+			title="Manage activities"
 			aria-current={page.url.pathname.startsWith('/activities') ? 'page' : undefined}
 		>
-			<Icon name="activities" />
+			<Icon name="activities" /><span>Manage</span>
 		</a>
 	</div>
 	<a
@@ -52,7 +52,7 @@
 		title="Settings"
 		aria-current={page.url.pathname === '/settings' ? 'page' : undefined}
 	>
-		<Icon name="more" />
+		<Icon name="more" /><span>Settings</span>
 	</a>
 </nav>
 
@@ -89,8 +89,12 @@
 		padding: 0;
 		border-radius: var(--radius);
 	}
+	.nav-control span {
+		display: none;
+	}
 	@media (max-width: 720px), (max-width: 950px) and (pointer: coarse) {
 		:global(body:has(.tracker-nav)) {
+			--nav-size: calc(56px + var(--space-4) + 1px);
 			padding-inline-start: 0;
 			padding-block-end: calc(var(--nav-size) + env(safe-area-inset-bottom));
 		}
@@ -103,6 +107,17 @@
 			grid-template-columns: repeat(4, minmax(0, 1fr));
 			justify-items: center;
 			padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
+		}
+		.nav-control {
+			inline-size: 100%;
+			block-size: 56px;
+			align-content: center;
+			gap: var(--space-1);
+		}
+		.nav-control span {
+			display: block;
+			font-size: 0.75rem;
+			line-height: 1.2;
 		}
 		.destinations {
 			display: contents;
