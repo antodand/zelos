@@ -181,17 +181,13 @@
 
 	{#if message && !selected}<p role="alert">{message}</p>{/if}
 	{#each pageRows as row (row.activity.id)}
+		{@const hasDetail = row.activity.duration || row.activity.quantity}
 		<article class:completed={!!row.entry}>
 			<span class="activity-icon" aria-hidden="true">
 				<Icon name={row.activity.icon} size={24} />
 			</span>
 			<div class="activity-summary">
-				{#if row.activity.duration || row.activity.quantity}<button
-						class="detail"
-						onclick={() => open(row)}
-					>
-						{row.activity.name}
-					</button>{:else}<strong>{row.activity.name}</strong>{/if}
+				<strong>{row.activity.name}</strong>
 				{#if row.entry && (row.entry.minutes || row.entry.amount)}<small>
 						{[
 							row.entry.minutes ? durationText(row.entry.minutes) : '',
@@ -212,9 +208,16 @@
 					type="hidden"
 					name="confirm"
 				/><button
-					disabled={saving === row.activity.id}
-					aria-pressed={!!row.entry}
-					aria-label={(row.entry ? 'Uncheck ' : 'Complete ') + row.activity.name}
+					class="row-action"
+					type={hasDetail ? 'button' : 'submit'}
+					onclick={() => {
+						if (hasDetail) open(row);
+					}}
+					aria-haspopup={hasDetail ? 'dialog' : undefined}
+					disabled={!!saving}
+					aria-pressed={hasDetail ? undefined : !!row.entry}
+					aria-label={(hasDetail ? 'Open details for ' : row.entry ? 'Uncheck ' : 'Complete ') +
+						row.activity.name}
 					name="op"
 					value={row.entry ? 'clear' : 'check'}
 				>
@@ -248,7 +251,7 @@
 					<Icon name="close" />
 				</button>
 			</div>
-			<input type="hidden" name="op" value="values" /><input
+			<input type="hidden" name="confirm" /><input
 				type="hidden"
 				name="id"
 				value={selected.activity.id}
@@ -289,7 +292,17 @@
 					</select>
 				</label>
 			{:else}<input type="hidden" name="mode" value="add" />{/if}
-			<button class="primary" disabled={!preview || !!saving}>Save</button>
+			<button class="primary" name="op" value="values" disabled={!preview || !!saving}>Save</button>
+			<button
+				name="op"
+				value={selected.entry ? 'clear' : 'check'}
+				disabled={!!saving}
+				onclick={(event) => {
+					if (!discard()) event.preventDefault();
+				}}
+			>
+				{selected.entry ? 'Uncheck' : 'Complete'}
+			</button>
 		</form>{/if}
 </dialog>
 
@@ -320,9 +333,7 @@
 	article > form {
 		align-self: center;
 	}
-	article button[aria-pressed] {
-		position: relative;
-		z-index: 1;
+	article .row-action {
 		background: transparent;
 		display: grid;
 		place-items: center;
@@ -330,9 +341,6 @@
 		height: var(--control-size);
 		padding: 0;
 		border: 0;
-	}
-	article button[aria-pressed]:focus-visible {
-		outline: 2px solid currentColor;
 	}
 	.activity-icon {
 		display: grid;
@@ -342,35 +350,22 @@
 		font-size: 1rem;
 		line-height: 1.35;
 	}
-	.detail::after {
+	.row-action::after {
 		content: '';
 		position: absolute;
 		inset: 0;
 		border-radius: var(--radius);
 	}
+	article:has(.row-action:focus-visible) {
+		outline: 2px solid currentColor;
+	}
+	article .row-action:enabled:is(:hover, :focus-visible) {
+		background: transparent;
+	}
 	@media (hover: hover) {
-		article:has(.detail):hover {
+		article:has(.row-action:enabled):hover {
 			background: var(--hover-surface);
 		}
-		article:has(.detail) button[aria-pressed],
-		article:has(.detail) button[aria-pressed]:hover,
-		.detail:hover,
-		.detail:focus-visible {
-			background: transparent;
-		}
-	}
-	article:has(.detail:focus-visible) {
-		background: var(--focus-surface);
-	}
-	.detail {
-		min-height: 0;
-		padding: 0;
-		background: none;
-		border: 0;
-		font-size: inherit;
-		line-height: inherit;
-		font-weight: 500;
-		text-align: left;
 	}
 	small {
 		display: block;
@@ -409,6 +404,7 @@
 	.native-date {
 		position: relative;
 		display: inline-grid;
+		padding: var(--space-1) var(--space-2);
 		align-items: center;
 		min-height: var(--control-size);
 		border-radius: var(--radius);
@@ -439,23 +435,15 @@
 	time {
 		font-variant-numeric: tabular-nums;
 	}
-	.completed :is(.detail, strong) {
+	.completed strong {
 		text-decoration: line-through;
 		color: color-mix(in srgb, var(--text) 72%, var(--surface));
 	}
-	.completed button[aria-pressed] {
+	.completed .row-action {
 		color: var(--accent);
 	}
 	.activity-summary strong {
 		font-weight: 500;
-	}
-	.daily-heading .activity-filters a {
-		background: var(--surface);
-		border: 1px solid transparent;
-	}
-	.daily-heading .activity-filters a[aria-current] {
-		background: var(--field-surface);
-		border-color: var(--border);
 	}
 	.activity-summary {
 		display: flex;
@@ -475,8 +463,5 @@
 	dialog [aria-live] {
 		padding-block: 0.5rem;
 		font-weight: 600;
-	}
-	[aria-current='page'] {
-		font-weight: 700;
 	}
 </style>

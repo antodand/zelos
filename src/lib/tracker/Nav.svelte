@@ -46,7 +46,7 @@
 		</a>
 	</div>
 	<a
-		class="nav-control"
+		class="nav-control hover-control"
 		href={resolve('/settings')}
 		aria-label="Settings"
 		title="Settings"

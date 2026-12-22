@@ -1,4 +1,4 @@
-import { and, asc, between, eq, max, min, sql } from 'drizzle-orm';
+import { asc, between, eq, max, min, sql } from 'drizzle-orm';
 import { activities, entries, periods } from './db/schema';
 import { calculateInsight } from '../tracker/insight';
 import type { Db } from './tracker';
@@ -41,13 +41,12 @@ export function readInsight(
 			amount: entries.amount
 		})
 		.from(entries)
-		.where(
-			and(
-				between(entries.day, range.start, range.end),
-				activity ? eq(entries.activity, activity.id) : undefined
-			)
-		)
+		.where(between(entries.day, range.start, range.end))
 		.all();
+	const completedIds: Record<string, number[]> = {};
+	for (const entry of selection) {
+		(completedIds[entry.day] ??= []).push(entry.activity);
+	}
 	const historical =
 		activity &&
 		db
@@ -57,6 +56,7 @@ export function readInsight(
 			.get();
 	return {
 		options,
+		completedIds,
 		activity,
 		duration: Boolean(activity?.duration || historical?.minutes),
 		quantity: Boolean(activity?.quantity || historical?.amount),

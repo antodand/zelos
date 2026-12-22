@@ -88,6 +88,12 @@ test('historical activity gaps, archived choices and retroactive values follow S
 			expect([after.duration, after.quantity]).toEqual([true, true]);
 			expect(after.days[0].completed[0]).toMatchObject({ minutes: 45, amount: 4.5 });
 			expect(after.average).toBe(50);
+			saveActivity(tx, form({ name: 'Walk' }), '2024-02-26');
+			record(tx, form({ id: '2', day: entry.day, op: 'check' }), entry.day);
+			const filtered = readInsight(tx, range, '2024-03-01', 1);
+			expect(filtered.completedIds[entry.day].sort()).toEqual([1, 2]);
+			expect(filtered.completedIds['2024-02-29']).toBeUndefined();
+			expect(filtered.days[0].completed).toHaveLength(1);
 		});
 	} finally {
 		sqlite.close();

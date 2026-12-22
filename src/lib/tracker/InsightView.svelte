@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { goto, invalidate } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import Nav from './Nav.svelte';
 	import Icon from './Icon.svelte';
@@ -87,25 +87,80 @@
 	function offset(day: string) {
 		return (new Date(day + 'T12:00Z').getUTCDay() + 6) % 7;
 	}
+	let anchor = $state<HTMLButtonElement | null>(null);
+	let activeDay = $state('');
+	let panel = $state<HTMLDivElement>();
+	let left = $state(0),
+		top = $state(0);
+	async function show(button: HTMLButtonElement, day: Day) {
+		anchor = button;
+		activeDay = day.day;
+		await tick();
+		if (anchor !== button || !panel) return;
+		const rect = button.getBoundingClientRect();
+		left = Math.max(8, Math.min(rect.left, window.innerWidth - panel.offsetWidth - 8));
+		top =
+			rect.bottom + panel.offsetHeight + 8 < window.innerHeight
+				? rect.bottom + 4
+				: Math.max(8, rect.top - panel.offsetHeight - 4);
+	}
+	function hide() {
+		anchor = null;
+	}
 </script>
 
-{#snippet cell(day: Day)}
-	{@const amount = value(day)}
-	{@const intensity = scale ? (amount ?? 0) / scale : 0}
-	{@const label = description(day)}
-	{@const tooltip = day.day.slice(data.view === 'year' ? 5 : 8) + label.slice(10)}
-	{#if day.future}
-		<span class="cell future" role="img" aria-label={label} title={tooltip}></span>
-	{:else}
-		<a
-			class="cell"
-			style:--strength={intensity * 100 + '%'}
-			href={link(day.day, 'day')}
-			aria-label={label}
-			title={tooltip}
-		></a>
+<svelte:window
+	onpointerdown={(e: PointerEvent) => {
+		if (e.target !== anchor && !panel?.contains(e.target as Node)) hide();
+	}}
+	onkeydown={(e: KeyboardEvent) => {
+		if (e.key === 'Escape') hide();
+	}}
+	onresize={hide}
+	onscroll={hide}
+/>
+{#snippet trigger(day: Day)}
+	{#if !day.future && data.completedIds[day.day]?.length}
+		<button
+			class="chart-trigger"
+			aria-label={description(day)}
+			aria-describedby={anchor && activeDay === day.day ? 'day-tooltip' : undefined}
+			onpointerenter={(e) => {
+				if (e.pointerType !== 'touch') void show(e.currentTarget, day);
+			}}
+			onpointerleave={(e) => {
+				if (e.pointerType !== 'touch') hide();
+			}}
+			onfocus={(e) => void show(e.currentTarget, day)}
+			onblur={hide}
+			onclick={(e) => void show(e.currentTarget, day)}
+		></button>
 	{/if}
 {/snippet}
+{#snippet cell(day: Day)}
+	{@const intensity = scale ? (value(day) ?? 0) / scale : 0}
+	<div class="cell" class:future={day.future} style:--strength={intensity * 100 + '%'}>
+		{#if day.future || !data.completedIds[day.day]?.length}<span
+				role="img"
+				aria-label={description(day)}
+			></span>{/if}
+		{@render trigger(day)}
+	</div>
+{/snippet}
+{#if anchor?.isConnected && data.completedIds[activeDay]?.length}
+	<div
+		bind:this={panel}
+		id="day-tooltip"
+		role="tooltip"
+		style:left={left + 'px'}
+		style:top={top + 'px'}
+	>
+		<strong>{activeDay}</strong>
+		<ul>
+			{#each data.completedIds[activeDay] as id (id)}<li>{activities.get(id)?.name}</li>{/each}
+		</ul>
+	</div>
+{/if}
 
 <svelte:head><title>Insight · Zelos</title></svelte:head>
 <Nav />
@@ -205,7 +260,8 @@
 				{#each data.days as day (day.day)}
 					<li>
 						<span aria-hidden="true">{day.future ? '—' : percentage(day.percent)}</span>
-						<div class="track" aria-hidden="true">
+						<div class="track">
+							{@render trigger(day)}
 							<div class="bar" style:height={percentage(day.percent ?? 0)}></div>
 						</div>
 						{#if day.future}<span class="bar-label" aria-label={day.day + ' · Future date'}>
@@ -425,12 +481,36 @@
 		background: var(--surface);
 		opacity: 0.55;
 	}
-	a.cell:hover,
-	a.cell:focus-visible,
-	.bars a:hover,
-	.bars a:focus-visible {
-		filter: brightness(0.82);
-		box-shadow: inset 0 0 0 999px rgb(128 128 128 / 12%);
+	.track,
+	.cell {
+		position: relative;
+	}
+	button.chart-trigger:enabled,
+	button.chart-trigger:enabled:is(:hover, :focus-visible) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+	#day-tooltip {
+		position: fixed;
+		z-index: 4;
+		max-width: min(24rem, calc(100vw - 1rem));
+		max-height: 45vh;
+		overflow: auto;
+		overflow-wrap: anywhere;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	#day-tooltip ul {
+		margin: 0;
+		padding-inline-start: 1.25rem;
 	}
 	.metric {
 		font-size: 0.85rem;
