@@ -177,7 +177,7 @@
 		}
 	}
 	:global(.activity-filters) {
-		margin-block-end: var(--space-3);
+		margin-block-end: var(--space-4);
 	}
 	:global(.button-link) {
 		display: inline-flex;
@@ -278,9 +278,8 @@
 		background: var(--surface);
 		text-decoration: none;
 	}
-	:global(a[aria-current='page']),
 	:global(a[aria-current='date']),
-	:global(button[aria-pressed='true']),
+	:global(.row-action[aria-pressed='true']),
 	:global(input[type='checkbox']:checked) {
 		background: var(--hover-surface);
 	}
@@ -306,8 +305,10 @@
 	:global(dialog) {
 		font-family: inherit;
 	}
-	:global(.pills a[aria-current='page']) {
-		box-shadow: inset 0 0 0 1px var(--border);
+	:global(.nav-control[aria-current='page']),
+	:global(.pills a[aria-current='page']),
+	:global(.icon-grid button[aria-pressed='true']) {
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 	:global(main) {
 		max-inline-size: 40rem;

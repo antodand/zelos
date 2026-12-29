@@ -74,3 +74,7 @@ export function calculateInsight(
 	}
 	return { days, average: applicableDays ? sum / applicableDays : null };
 }
+
+export function canOpenDay(day: { future: boolean; completed: readonly unknown[] }) {
+	return !day.future && day.completed.length > 0;
+}

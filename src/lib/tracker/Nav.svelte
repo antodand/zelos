@@ -105,6 +105,7 @@
 			inline-size: auto;
 			display: grid;
 			grid-template-columns: repeat(4, minmax(0, 1fr));
+			column-gap: var(--space-2);
 			justify-items: center;
 			padding-block-end: calc(var(--space-2) + env(safe-area-inset-bottom));
 		}

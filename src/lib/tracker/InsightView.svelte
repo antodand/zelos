@@ -3,10 +3,11 @@
 	import { goto, invalidate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import { cursorPosition } from './tooltip';
 	import Nav from './Nav.svelte';
 	import Icon from './Icon.svelte';
 	import { amountText, durationText } from './common';
-	import { insightChanges, views, type View } from './insight';
+	import { canOpenDay, insightChanges, views, type View } from './insight';
 	import type { PageData } from '../../routes/insight/$types';
 
 	let { data }: { data: PageData } = $props();
@@ -87,17 +88,24 @@
 	function offset(day: string) {
 		return (new Date(day + 'T12:00Z').getUTCDay() + 6) % 7;
 	}
-	let anchor = $state<HTMLButtonElement | null>(null);
+	let anchor = $state<HTMLAnchorElement | null>(null);
 	let activeDay = $state('');
 	let panel = $state<HTMLDivElement>();
 	let left = $state(0),
 		top = $state(0);
-	async function show(button: HTMLButtonElement, day: Day) {
-		anchor = button;
+	let cursor = $state<PointerEvent | null>(null);
+	function follow(e: PointerEvent) {
+		cursor = e;
+		if (panel) ({ left, top } = cursorPosition(e.clientX, e.clientY, panel, window));
+	}
+	async function show(target: HTMLAnchorElement, day: Day, pointer: PointerEvent | null = null) {
+		cursor = pointer;
+		anchor = target;
 		activeDay = day.day;
 		await tick();
-		if (anchor !== button || !panel) return;
-		const rect = button.getBoundingClientRect();
+		if (anchor !== target || !panel) return;
+		if (cursor) return follow(cursor);
+		const rect = target.getBoundingClientRect();
 		left = Math.max(8, Math.min(rect.left, window.innerWidth - panel.offsetWidth - 8));
 		top =
 			rect.bottom + panel.offsetHeight + 8 < window.innerHeight
@@ -106,6 +114,7 @@
 	}
 	function hide() {
 		anchor = null;
+		cursor = null;
 	}
 </script>
 
@@ -120,30 +129,32 @@
 	onscroll={hide}
 />
 {#snippet trigger(day: Day)}
-	{#if !day.future && data.completedIds[day.day]?.length}
-		<button
+	{#if canOpenDay(day)}
+		<a
+			href={link(day.day, 'day')}
 			class="chart-trigger"
 			aria-label={description(day)}
 			aria-describedby={anchor && activeDay === day.day ? 'day-tooltip' : undefined}
 			onpointerenter={(e) => {
-				if (e.pointerType !== 'touch') void show(e.currentTarget, day);
+				if (e.pointerType !== 'touch') void show(e.currentTarget, day, e);
+			}}
+			onpointermove={(e) => {
+				if (e.pointerType !== 'touch' && anchor === e.currentTarget) follow(e);
 			}}
 			onpointerleave={(e) => {
 				if (e.pointerType !== 'touch') hide();
 			}}
-			onfocus={(e) => void show(e.currentTarget, day)}
+			onfocus={(e) => void show(e.currentTarget, day, cursor)}
 			onblur={hide}
-			onclick={(e) => void show(e.currentTarget, day)}
-		></button>
+			onclick={hide}
+		></a>
+	{:else}
+		<span role="img" aria-label={description(day)}></span>
 	{/if}
 {/snippet}
 {#snippet cell(day: Day)}
 	{@const intensity = scale ? (value(day) ?? 0) / scale : 0}
 	<div class="cell" class:future={day.future} style:--strength={intensity * 100 + '%'}>
-		{#if day.future || !data.completedIds[day.day]?.length}<span
-				role="img"
-				aria-label={description(day)}
-			></span>{/if}
 		{@render trigger(day)}
 	</div>
 {/snippet}
@@ -152,6 +163,7 @@
 		bind:this={panel}
 		id="day-tooltip"
 		role="tooltip"
+		style:pointer-events={cursor ? 'none' : undefined}
 		style:left={left + 'px'}
 		style:top={top + 'px'}
 	>
@@ -177,29 +189,23 @@
 				</a>
 			{:else}<button disabled aria-label="Previous period"><Icon name="arrow-left" /></button>{/if}
 			<h2>
-				{#if data.view === 'week'}
-					<time datetime={data.range.start}>{data.range.start}</time> –
-					<time datetime={data.range.end}>{data.range.end}</time>
-				{:else}
-					{data.view === 'year'
-						? data.day.slice(0, 4)
-						: data.view === 'month'
-							? monthName.format(new Date(data.day + 'T12:00Z'))
-							: data.range.start}
-				{/if}
+				<a href={link(data.today)} title="Today">
+					{#if data.view === 'week'}
+						<time datetime={data.range.start}>{data.range.start}</time> –
+						<time datetime={data.range.end}>{data.range.end}</time>
+					{:else}
+						{data.view === 'year'
+							? data.day.slice(0, 4)
+							: data.view === 'month'
+								? monthName.format(new Date(data.day + 'T12:00Z'))
+								: data.range.start}
+					{/if}
+				</a>
 			</h2>
 			{#if data.next}<a class="button-link" aria-label="Next period" href={link(data.next)}>
 					<Icon name="arrow-right" />
 				</a>
 			{:else}<button disabled aria-label="Next period"><Icon name="arrow-right" /></button>{/if}
-			{#if data.day !== data.today}<a
-					class="button-link today"
-					href={link(data.today)}
-					aria-label="Today"
-					title="Today"
-				>
-					Today
-				</a>{/if}
 		</div>
 	</header>
 	<nav class="pills compact-pills" aria-label="Insight period">
@@ -264,16 +270,7 @@
 							{@render trigger(day)}
 							<div class="bar" style:height={percentage(day.percent ?? 0)}></div>
 						</div>
-						{#if day.future}<span class="bar-label" aria-label={day.day + ' · Future date'}>
-								{weekdays[offset(day.day)]}
-							</span>
-						{:else}<a
-								class="bar-label"
-								href={link(day.day, 'day')}
-								aria-label={day.day + ' · ' + percentage(day.percent)}
-							>
-								{weekdays[offset(day.day)]}
-							</a>{/if}
+						<span class="bar-label">{weekdays[offset(day.day)]}</span>
 					</li>
 				{/each}
 			</ul>
@@ -334,13 +331,19 @@
 	.period-controls h2 {
 		text-align: center;
 		line-height: 1.25;
+	}
+	.period-controls h2 a {
+		display: block;
+		color: inherit;
+		text-decoration: none;
+		border-radius: var(--radius);
 		padding: 8px;
 	}
 	.period-controls time {
 		white-space: nowrap;
 	}
-	.period-controls .today {
-		inline-size: auto;
+	.period-controls h2 a:hover {
+		background: var(--surface);
 	}
 	.activity-filter {
 		margin-block-start: var(--space-3);
@@ -485,16 +488,13 @@
 	.cell {
 		position: relative;
 	}
-	button.chart-trigger:enabled,
-	button.chart-trigger:enabled:is(:hover, :focus-visible) {
+	.chart-trigger {
 		position: absolute;
 		inset: 0;
-		width: 100%;
-		height: 100%;
-		min-height: 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
+		border-radius: inherit;
+	}
+	.chart-trigger:focus-visible {
+		outline: 2px solid var(--text);
 	}
 	#day-tooltip {
 		position: fixed;

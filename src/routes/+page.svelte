@@ -404,8 +404,11 @@
 	.native-date {
 		position: relative;
 		display: inline-grid;
+		vertical-align: top;
+		margin-block: calc(-1 * var(--space-1));
+		margin-inline-start: calc(-1 * var(--space-2));
 		padding: var(--space-1) var(--space-2);
-		align-items: center;
+		align-items: start;
 		min-height: var(--control-size);
 		border-radius: var(--radius);
 		font: inherit;
@@ -427,11 +430,6 @@
 			background: var(--hover-surface);
 		}
 	}
-	.daily-heading h1 {
-		font-size: clamp(1.75rem, 4vw, 2.25rem);
-		font-weight: 600;
-		line-height: 1.2;
-	}
 	time {
 		font-variant-numeric: tabular-nums;
 	}
@@ -440,6 +438,9 @@
 	}
 	.completed strong {
 		text-decoration: line-through;
+	}
+	.completed strong,
+	.completed .activity-icon {
 		color: color-mix(in srgb, var(--text) 72%, var(--surface));
 	}
 	.completed .row-action {
