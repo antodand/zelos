@@ -308,7 +308,7 @@
 	:global(.nav-control[aria-current='page']),
 	:global(.pills a[aria-current='page']),
 	:global(.icon-grid button[aria-pressed='true']) {
-		box-shadow: inset 0 0 0 1px var(--accent);
+		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	:global(main) {
 		max-inline-size: 40rem;

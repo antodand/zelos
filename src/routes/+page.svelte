@@ -435,6 +435,7 @@
 	}
 	article.completed {
 		border-color: var(--accent);
+		box-shadow: inset 0 0 0 1px var(--accent);
 	}
 	.completed strong {
 		text-decoration: line-through;
